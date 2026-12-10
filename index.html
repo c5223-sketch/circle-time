@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday: 大学生が授業の合間に使う道具
-   IDEA 大学の時間割表。基本（毎週の時間割）に、今週・来週だけの変更を重ねる
+   IDEA 大学の時間割表。基本（毎週の時間割）に、今週・来週・再来週だけの変更を重ねる
    PICTURE 月〜日 × 1〜7限の大きな週表。空いている人数ほど濃いコバルト、条件を満たす枠に黄色の印
    COLOUR 白地、墨、コバルト #2747d6 が主、黄 #ffd400 が印、予定の種類は 講義=墨 / バイト=朱 / その他=灰
    TYPE Zen Kaku Gothic New + 数字は Inter Tight
@@ -132,7 +132,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.left{position:static}}
-@media(max-width:600px){.grid,.tt{grid-template-columns:3.4em repeat(7,minmax(0,1fr));gap:2px}.gap{padding-left:3.4em}.pl{font-size:12px;padding-right:3px}.c{height:46px;font-size:19px}.c small{display:none}.card{padding:14px}.seg button{padding:6px 10px}}
+@media(max-width:600px){.grid,.tt{grid-template-columns:3.4em repeat(7,minmax(0,1fr));gap:2px}.gap{padding-left:3.4em}.pl{font-size:12px;padding-right:3px}.c{height:46px;font-size:19px}.c small{display:none}.card{padding:14px}.top .seg,.seg.tabs{display:flex;flex-wrap:nowrap;width:100%}.seg button{flex:1 1 auto;padding:6px 3px;line-height:1.3}.seg small{display:block;margin:0;font-size:12px}}
 </style>
 </head>
 <body>
@@ -140,7 +140,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:
   <p class="mode" id="mode"><i></i><span id="modeT">準備中</span></p>
   <h1>サークル作業時間合わせ</h1>
   <p class="sum" id="sum">集計中…</p>
-  <div class="row grp" id="grp" hidden><label for="gsel">班</label><select id="gsel"></select><button class="btn" data-act="addgrp">班を追加</button></div>
+  <div class="row grp" id="grp" hidden><label for="gsel">班</label><select id="gsel"></select><span class="stat" id="owner"></span><button class="btn" data-act="addgrp">班を追加</button></div>
 </header>
 <section class="gate" id="gate" hidden></section>
 <main>
@@ -173,7 +173,12 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:
       <div class="foot"><button class="btn" data-act="undo" id="undo">元に戻す</button><span class="stat" id="stat"></span></div>
       <details class="acct" id="acct" hidden>
         <summary>班とアカウント</summary>
-        <div class="row"><button class="btn" data-act="code">この班のコードを見る</button><button class="btn" data-act="leavegrp">この班を抜ける</button></div>
+        <div class="row"><button class="btn" data-act="code">この班のコードを見る</button><button class="btn" data-act="leavegrp" id="leaveBtn">この班を抜ける</button></div>
+        <div id="ownBox" hidden>
+          <div class="row" id="hoRow"><label for="hoSel">作成者を</label><select id="hoSel"></select><button class="btn" data-act="handover">に引き継ぐ</button></div>
+          <div class="row"><button class="btn danger" data-act="delgrp">この班を削除</button></div>
+          <p class="hint">あなたが作った班です。抜けたいときは、引き継ぐか削除してください。削除しても、みんなの時間割は残ります。</p>
+        </div>
         <p class="hint" id="codeOut" role="status"></p>
         <div class="row"><label for="nm">表示名</label><input type="text" id="nm" maxlength="20"><button class="btn" data-act="logout">ログアウト</button></div>
         <div class="row"><button class="btn danger" id="delBtn" data-act="delme">アカウントと予定を削除</button></div>
@@ -201,7 +206,7 @@ const PER=[[525,615],[630,720],[780,870],[885,975],[990,1080],[1095,1185],[1200,
 const NP=PER.length;
 const COLORS=['#e4572e','#7b2cbf','#0f8b8d','#c98a00','#c2185b','#3a86ff','#5b8c2a','#8d5524'];
 const KINDS=['講義','バイト','その他'];
-const WN=['今週','来週'];
+const WN=['今週','来週','再来週'],WK=WN.map((_,i)=>i);
 const KEY='circle-busy-v2',OLD='circle-busy-v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -254,7 +259,7 @@ const CFG=window.FIREBASE_CONFIG,SHARED=!!(CFG&&CFG.apiKey);
 let gate=SHARED?'load':null;
 try{const r=localStorage.getItem(KEY)||localStorage.getItem(OLD);if(r){const d=JSON.parse(r);if(Array.isArray(d.members))st={...d,members:d.members.map(clean)}}}catch(e){}
 if(!st)st=sample();
-const fix=()=>{if(![1,2,3].includes(st.min))st.min=2;if(!KINDS.includes(st.pen)&&st.pen!=='消す')st.pen='講義';if(st.view!==0&&st.view!==1)st.view=0;if(![0,1,'b'].includes(st.tab))st.tab='b';if(st.zk!=='prefer')st.zk='avoid';if(st.we!=='on')st.we='off'};
+const fix=()=>{if(![1,2,3].includes(st.min))st.min=2;if(!KINDS.includes(st.pen)&&st.pen!=='消す')st.pen='講義';if(!WK.includes(st.view))st.view=0;if(!['b',...WK].includes(st.tab))st.tab='b';if(st.zk!=='prefer')st.zk='avoid';if(st.we!=='on')st.we='off'};
 const dayOn=d=>st.we==='on'||d<5;
 fix();
 const members=()=>SH?SH.list:st.members;
@@ -312,6 +317,7 @@ function render(){
   fix();
   const all=members(),n=all.length,q=need(),w=st.view,ws=windows(w);
   // モード表示
+  ownerUI();
   $('gate').hidden=!gate;document.querySelector('main').hidden=!!gate;$('acct').hidden=!SH;$('grp').hidden=!SH||!!gate;
   $('mode').className='mode'+(SH?' live':'');
   $('modeT').textContent=gate?(gate==='load'?'接続中…':'ログインしていません'):SH?`共有中・${n}人が参加`:'お試しモード（この端末だけに保存）';
@@ -339,7 +345,7 @@ function render(){
   } else $('det').innerHTML=`<p>マスを押すと、そのコマに空いている人と予定がある人を表示します。${SH?'予定の中身（講義・バイトなど）は本人にしか表示されません。':''}</p>`;
   // 要約（両週）
   const best=i=>{const x=windows(i)[0];return x?`${WN[i]}は <strong>${md(wdate(i,x.d))}（${DAYS[x.d]}）${pname(x.a,x.b)}</strong>`:`${WN[i]}は条件に合うコマなし`};
-  $('sum').innerHTML=gate?'メンバーの空き時間をまとめて、集まれるコマを探します。':n?`${n}人の時間割から集計。いちばん合うのは、${best(0)}、${best(1)}。`:'メンバーを追加すると集計が始まります。';
+  $('sum').innerHTML=gate?'メンバーの空き時間をまとめて、集まれるコマを探します。':n?`${n}人の時間割から集計。いちばん合うのは、${WK.map(best).join('、')}。`:'メンバーを追加すると集計が始まります。';
   // 条件
   $('wh').textContent=`そろう時間（${WN[w]} ${wkRange(w)}）`;
   $('thr').innerHTML=all.map((_,k)=>n-k).map(v=>`<option value="${v===n?0:v}">${v===n?`全員（${n}人）`:v+'人以上'}</option>`).join('')||'<option value="0">全員</option>';
@@ -361,7 +367,7 @@ function render(){
   $('eh').textContent=SH?'あなたの埋まっているコマ':'埋まっているコマを入力';
   $('msg').innerHTML=SH?(SH.note?`<p class="warn">${esc(SH.note)}</p>`:'')+'<p class="priv">講義・バイトなどの中身はあなたにしか見えません。時間割は、入っているすべての班で共通です。ほかのメンバーに共有されるのは「どのコマが埋まっているか」だけで、書き換えられるのもあなただけです（管理者はデータベース上で確認できます）。</p>':'';
   $('mems').innerHTML=SH
-    ?all.map(x=>`<span class="chip st" style="--m:${esc(x.color)}" aria-pressed="${x.id===SH.id}"><span class="dot"></span>${esc(nameOf(x))}</span>`).join('')
+    ?all.map(x=>`<span class="chip st" style="--m:${esc(x.color)}" aria-pressed="${x.id===SH.id}"><span class="dot"></span>${esc(nameOf(x))}${SH.team&&SH.team.owner===x.id?'<small>作成者</small>':''}</span>`).join('')
     :st.members.map(x=>`<button class="chip" style="--m:${esc(x.color)}" data-mem="${esc(x.id)}" aria-pressed="${!!m&&x.id===m.id}"><span class="dot"></span>${esc(x.name)}</button>`).join('')+'<button class="chip" data-act="addm">＋ メンバー追加</button>';
   if(!m){$('ed').innerHTML='<p class="empty">メンバーを追加してください。</p>';}
   else{
@@ -389,7 +395,7 @@ ${tabs}
 // ---- 共有モード ----
 let saving=false,dirty=false,saveTm=0;
 function queueSave(){dirty=true;clearTimeout(saveTm);saveTm=setTimeout(flush,700)}
-const pubOf=me=>({name:me.name,b:toBits(me,'b'),w:{[wkKey(0)]:toBits(me,0),[wkKey(1)]:toBits(me,1)}});
+const pubOf=me=>({name:me.name,b:toBits(me,'b'),w:Object.fromEntries(WK.map(i=>[wkKey(i),toBits(me,i)]))});
 async function flush(){
   const s=SH;
   if(!s||saving||!dirty||s.ro)return;
@@ -442,13 +448,13 @@ function setGate(g,msg=''){
   const f=(id,label,max,extra='')=>`<label for="${id}">${label}</label><input id="${id}" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="${max}" ${extra}>`;
   const err=`<p class="warn" id="gErr" role="alert"${msg?'':' hidden'}>${esc(msg)}</p>`;
   const has=SH&&(Object.keys(SH.me.busy).length||Object.keys(SH.me.wk).length);
-  const grp=(title,btn,other,label,note)=>`<h2>${title}</h2>${err}<form id="gf">${f('gName','表示名（班のメンバーに見えます）',20)}${f('gGrp','班の名前',30)}${f('gCode','班のコード'+(g==='create'?'（6文字以上）':''),50,g==='create'?'minlength="6"':'')}<button class="btn go">${btn}</button></form><p class="note">${note}${has?'前に入力した時間割は、この班にもそのまま反映されます。':''}</p><div class="sub"><button class="btn" data-gate="${other}">${label}</button>${SH&&SH.gid?'<button class="btn" data-act="back">戻る</button>':'<button class="btn" data-act="logout">別のアカウントを使う</button>'}</div>`;
+  const grp=(title,btn,other,label,note)=>`<h2>${title}</h2>${err}<form id="gf">${f('gName','表示名（班のメンバーに見えます）',20)}${f('gGrp','班の名前',30)}${f('gCode','班のコード'+(g==='create'?'（6文字以上）':''),50,g==='create'?'minlength="6"':'')}<button class="btn go">${btn}</button></form><p class="note">${note}${has?'前に入力した時間割は、この班にもそのまま反映されます。':''}</p><div class="sub">${other==='create'&&SH&&SH.owns?'':`<button class="btn" data-gate="${other}">${label}</button>`}${SH&&SH.gid?'<button class="btn" data-act="back">戻る</button>':'<button class="btn" data-act="logout">別のアカウントを使う</button>'}</div>`;
   const body={
     load:()=>'<p class="empty">読み込んでいます…</p>',
     error:()=>err+'<div class="sub"><button class="btn" data-act="reload">再読み込み</button><button class="btn" data-act="logout">ログアウト</button></div>',
     login:()=>`<h2>ログイン</h2>${err}${INAPP?'<p class="warn">このアプリ内の画面ではログインできません。メニューの「ほかのブラウザで開く」などから、Safari や Chrome で開いてください。</p>':''}<button class="btn go" data-act="login">Googleでログイン</button><p class="note">大学用・個人用どちらのGoogleアカウントでも使えます。メールアドレスはほかのメンバーには表示されません（管理者は確認できます）。</p>`,
-    join:()=>grp('班に参加する','参加する','create','新しい班を作る','班の名前とコードは、班を作った人に聞いてください。'),
-    create:()=>grp('新しい班を作る','作って参加する','join','すでにある班に参加する','作ったら、班の名前とコードをメンバーに伝えてください。')
+    join:()=>grp('班に参加する','参加する','create','新しい班を作る','班の名前とコードは、班を作った人に聞いてください。'+(SH&&SH.owns?'班を作れるのは1人1つまでで、あなたはすでに作っています。':'')),
+    create:()=>grp('新しい班を作る','作って参加する','join','すでにある班に参加する','班を作れるのは1人1つまでです。1年間だれも開かなかった班は、自動で削除されます。作ったら、班の名前とコードをメンバーに伝えてください。')
   };
   $('gate').innerHTML=g?`<div class="card">${body[g]()}</div>`:'';
   for(const k in old)if($(k))$(k).value=old[k];
@@ -462,7 +468,7 @@ async function login(btn){
   catch(e){setGate('login',errText(e))}
   finally{gateBusy=false;if(btn.isConnected)btn.disabled=false}
 }
-// 班の名前から、データベース上のIDを作る（全角・半角、大文字・小文字、空白の違いは同じ班とみなす）
+// 班の名前から、重複を調べるためのIDを作る（全角・半角、大文字・小文字、空白の違いは同じ班とみなす）
 async function gidOf(name){
   const t=name.normalize('NFKC').toLowerCase().replace(/\s/g,'');
   const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));
@@ -478,13 +484,20 @@ async function submitGate(){
     if(!name)fail('表示名を入力してください。');
     if(!gname)fail('班の名前を入力してください。');
     if(mode==='create'&&code.length<6)fail('コードは6文字以上にしてください。');
-    const gid=await gidOf(gname);
-    if(s.groups[gid])fail('この班にはもう参加しています。');
     if(Object.keys(s.groups).length>=20)fail('参加できる班は20個までです。');
     const denied=msg=>e=>{if(e&&e.code==='permission-denied')fail(msg);throw e};
-    if(mode==='create')await S.createGroup(gid,{name:gname,code,owner:s.id}).catch(denied('同じ名前の班がすでにあります。別の名前にするか、「すでにある班に参加する」を選んでください。'));
-    if(!await S.joined(gid,s.id))await S.join(gid,s.id,code).catch(denied('班の名前かコードが違います。'));
-    const g=await S.group(gid),shown=(g&&g.name)||gname;
+    const nid=await gidOf(gname);
+    let gid=await S.findTeam(nid);
+    if(gid&&s.groups[gid])fail('この班にはもう参加しています。');
+    if(mode==='create'){
+      if(gid)fail('同じ名前の班がすでにあります。別の名前にするか、「すでにある班に参加する」を選んでください。');
+      gid=await S.createTeam(s.id,nid,gname,code).catch(denied('班を作れませんでした。班を作れるのは1人1つまでです。'));
+      s.owns=gid;
+    }else{
+      if(!gid)fail('班の名前かコードが違います。');
+      if(!await S.joined(gid,s.id))await S.join(gid,s.id,code).catch(denied('班の名前かコードが違います。'));
+    }
+    const t=await S.team(gid),shown=(t&&t.name)||gname;
     // 前に入力した時間割を、参加と同時に班へ反映する
     s.me.name=name;
     const pub=pubOf(s.me);
@@ -499,24 +512,27 @@ async function submitGate(){
 // ログイン後：自分のデータをすべて読み終えてから本体を出す（読めないまま空の予定で上書きしないため）
 async function enter(u){
   setGate('load');
-  const id=u.uid,[prof,plan]=await Promise.all([S.profile(id),S.plan(id)]);
+  const id=u.uid,[prof,plan,owns]=await Promise.all([S.profile(id),S.plan(id),S.ownedTeam(id)]);
   const c=clean({...(plan||{}),id},0),groups={};
   for(const [k,v] of Object.entries((prof&&prof.groups)||{}))groups[k]=String(v);
+  // 班を作った直後に通信が切れた場合でも、自分の班を一覧に戻す
+  if(owns&&!groups[owns]&&prof){const t=await S.team(owns);if(t){groups[owns]=t.name;await S.saveProfile(id,{groups:{[owns]:t.name}})}}
   if(unsub)unsub();unsub=null;
-  SH={id,me:{id,name:prof&&prof.name?String(prof.name).slice(0,20):'',color:colorOf(id),busy:c.busy,wk:c.wk},groups,gid:null,others:new Map(),list:[],ro:false,note:'',lastDet:plan?norm({busy:plan.busy||{},wk:plan.wk||{}}):'',lastPub:{}};
+  SH={id,me:{id,name:prof&&prof.name?String(prof.name).slice(0,20):'',color:colorOf(id),busy:c.busy,wk:c.wk},groups,gid:null,owns,team:null,loaded:false,others:new Map(),list:[],ro:false,note:'',lastDet:plan?norm({busy:plan.busy||{},wk:plan.wk||{}}):'',lastPub:{}};
   hist=[];stat('');rebuild();$('acct').open=false;
+  sweep();
   const ids=Object.keys(groups);
   if(!ids.length){setGate('join');return}
   let last=null;try{last=localStorage.getItem('circle-group')}catch(e){}
   openGroup(groups[last]?last:ids[0]);
-  // 今週・来週の空き状況を、最新の日付で全部の班に共有し直す
+  // 今週から再来週までの空き状況を、最新の日付で全部の班に共有し直す
   queueSave();
 }
 // 表示する班を切り替える
 function openGroup(gid){
   const s=SH;if(!s)return;
   if(unsub)unsub();
-  s.gid=gid;s.others=new Map();s.note='';pick=null;cell=null;
+  s.gid=gid;s.team=null;s.loaded=false;s.others=new Map();s.note='';pick=null;cell=null;
   try{localStorage.setItem('circle-group',gid)}catch(e){}
   $('gsel').innerHTML=Object.entries(s.groups).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');
   $('gsel').value=gid;$('nm').value=s.me.name;$('codeOut').textContent='';
@@ -525,7 +541,7 @@ function openGroup(gid){
   const tm=setTimeout(()=>{if(here()){s.note=LATE;render()}},10000);
   const stop=S.watch(gid,(docs,cached)=>{
     if(!here())return;
-    if(!cached){clearTimeout(tm);if(s.note===LATE)s.note=''}
+    if(!cached){clearTimeout(tm);s.loaded=true;if(s.note===LATE)s.note=''}
     s.others=new Map();
     for(const {id:mid,data:v} of docs){
       if(mid===s.id||!/^[01]{49}$/.test(v.b))continue;
@@ -534,7 +550,16 @@ function openGroup(gid){
     }
     rebuild();render();
   },()=>{clearTimeout(tm);if(here()){s.note='この班のデータを読み込めませんでした。ページを開き直しても直らないときは、班から外された可能性があります。';render()}});
-  unsub=()=>{clearTimeout(tm);stop()};
+  const stopTeam=S.watchTeam(gid,(t,cached)=>{
+    if(!here())return;
+    if(!t){if(!cached)goneGroup(gid);return}
+    s.team=t;
+    if(t.owner===s.id)s.owns=gid;else if(s.owns===gid)s.owns=null;
+    render();
+  },e=>{if(here()&&e&&e.code==='permission-denied')goneGroup(gid)});
+  unsub=()=>{clearTimeout(tm);stop();stopTeam()};
+  // 最後に開かれた日を記録する（1日1回）
+  try{const k='circle-touch-'+gid,d=ymd(now());if(localStorage.getItem(k)!==d)S.touch(gid).then(()=>localStorage.setItem(k,d),()=>{})}catch(e){}
 }
 const idle=async()=>{while(saving)await new Promise(r=>setTimeout(r,100))};
 // 2回押したら実行する
@@ -544,26 +569,76 @@ function sure(b,text){
   setTimeout(()=>{b.dataset.sure='';b.textContent=t},5000);
   return false;
 }
-async function leaveGroup(b){
+// 今の班がなくなったあと、別の班か参加画面に移る
+function nextGroup(s){
+  const ids=Object.keys(s.groups);
+  if(ids.length){openGroup(ids[0]);return}
+  if(unsub)unsub();unsub=null;s.gid=null;s.team=null;s.others=new Map();rebuild();setGate('join');
+}
+// 開いていた班が削除された（または外された）とき
+function goneGroup(gid){
+  const s=SH;if(!s||!s.groups[gid])return;
+  const name=s.groups[gid];
+  delete s.groups[gid];delete s.lastPub[gid];
+  if(s.owns===gid)s.owns=null;
+  S.leave(gid,s.id).catch(()=>{});S.dropGroup(s.id,gid).catch(()=>{});
+  nextGroup(s);toast(`「${name}」は削除されたか、参加が取り消されました`);
+}
+async function groupAction(b,text,work){
   const s=SH;if(!s||!s.gid||gateBusy)return;
-  if(!sure(b,'もう一度押すと、この班を抜けます'))return;
+  if(!sure(b,text))return;
   const gid=s.gid,name=s.groups[gid];
   gateBusy=true;b.disabled=true;
-  delete s.groups[gid];
-  try{
-    await idle();await S.leave(gid,s.id);await S.dropGroup(s.id,gid);
-    delete s.lastPub[gid];
-    const ids=Object.keys(s.groups);
-    if(ids.length)openGroup(ids[0]);
-    else{if(unsub)unsub();unsub=null;s.gid=null;s.others=new Map();rebuild();setGate('join')}
-    toast(`「${name}」を抜けました`);
-  }catch(e){s.groups[gid]=name;toast('抜けられませんでした。少し待ってやり直してください')}
+  try{await work(s,gid,name)}
+  catch(e){toast('うまくいきませんでした。少し待ってやり直してください');if(SH===s&&s.groups[gid])openGroup(gid)}
   finally{gateBusy=false;b.disabled=false}
 }
-async function showCode(){
-  const s=SH,gid=s&&s.gid;if(!gid)return;
-  try{const g=await S.group(gid);if(SH===s&&s.gid===gid)$('codeOut').textContent=`班の名前：${g.name}　コード：${g.code}`}
-  catch(e){toast('コードを読み込めませんでした')}
+const leaveGroup=b=>groupAction(b,'もう一度押すと、この班を抜けます',async(s,gid,name)=>{
+  if(s.owns===gid){toast('先に班を引き継ぐか、削除してください');return}
+  delete s.groups[gid];
+  try{await idle();await S.leave(gid,s.id)}catch(e){s.groups[gid]=name;throw e}
+  if(unsub)unsub();unsub=null;
+  delete s.lastPub[gid];
+  await S.dropGroup(s.id,gid).catch(()=>{});
+  nextGroup(s);toast(`「${name}」を抜けました`);
+});
+const deleteGroup=b=>groupAction(b,'もう一度押すと班を削除（元に戻せません）',async(s,gid,name)=>{
+  if(!s.team||s.team.owner!==s.id)return;
+  if(unsub)unsub();unsub=null;
+  delete s.groups[gid];
+  try{await idle();await S.deleteTeam(gid,s.team,[...s.others.keys(),s.id])}catch(e){s.groups[gid]=name;delete s.lastPub[gid];queueSave();throw e}
+  s.owns=null;delete s.lastPub[gid];
+  await S.leave(gid,s.id).catch(()=>{});await S.dropGroup(s.id,gid).catch(()=>{});
+  nextGroup(s);toast(`「${name}」を削除しました`);
+});
+const handover=b=>groupAction(b,'もう一度押すと引き継ぎます',async(s,gid)=>{
+  const to=$('hoSel').value,m=s.others.get(to);if(!m)return;
+  try{await S.handover(gid,s.id,to)}
+  catch(e){if(!e||e.code!=='permission-denied')throw e;toast(`${m.name}さんはすでに自分の班を作っているため、引き継げません`);return}
+  s.owns=null;toast(`${m.name}さんに引き継ぎました`);
+});
+// 作成者の表示と、作成者だけが使えるボタン
+function ownerUI(){
+  const s=SH,t=s&&s.team,mine=!!t&&t.owner===s.id;
+  const o=!t?'':mine?`${s.me.name}（あなた）`:(s.others.get(t.owner)||{}).name||(s.loaded?'不明':'');
+  $('owner').textContent=o?'作成者：'+o:'';
+  $('leaveBtn').hidden=!t||mine;$('ownBox').hidden=!mine;
+  const opts=mine?[...s.others.values()].map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(''):'';
+  if(ownerUI.opts!==opts){ownerUI.opts=opts;const v=$('hoSel').value;$('hoSel').innerHTML=opts;if(v&&s&&s.others.has(v))$('hoSel').value=v}
+  $('hoRow').hidden=!opts;
+}
+// 1年以上使われていない班の片づけ（この端末では週1回まで）
+async function sweep(){
+  try{
+    const t=+localStorage.getItem('circle-sweep')||0;
+    if(Date.now()-t<7*864e5)return;
+    localStorage.setItem('circle-sweep',String(Date.now()));
+    await S.sweep();
+  }catch(e){}
+}
+function showCode(){
+  const t=SH&&SH.team;
+  if(t)$('codeOut').textContent=`班の名前：${t.name}　コード：${t.code}`;else toast('読み込み中です。少し待ってください');
 }
 function endShared(){if(unsub)unsub();unsub=null;SH=null;hist=[];pick=null;cell=null;clearTimeout(saveTm);dirty=false;$('codeOut').textContent=''}
 async function logout(){
@@ -574,6 +649,7 @@ async function logout(){
 }
 async function deleteMe(b){
   const s=SH;if(!s||gateBusy)return;
+  if(s.owns){toast(`先に、あなたが作った「${s.groups[s.owns]||'班'}」を引き継ぐか削除してください`);return}
   if(!sure(b,'もう一度押すと削除（元に戻せません）'))return;
   gateBusy=true;b.disabled=true;
   let checked=false;
@@ -634,7 +710,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.tab!=null){const t=b.dataset.tab;st.tab=t==='b'?'b':+t;if(t!=='b'){st.view=+t;pick=null;cell=null}save();render();return}
   if(b.dataset.mem){st.sel=b.dataset.mem;save();render();return}
   if(b.dataset.pen){st.pen=b.dataset.pen;save();render();return}
-  if(b.dataset.gate){if(!gateBusy)setGate(b.dataset.gate);return}
+  if(b.dataset.gate){if(!gateBusy&&!(b.dataset.gate==='create'&&SH&&SH.owns))setGate(b.dataset.gate);return}
   const a=b.dataset.act;
   if(a==='addm'&&!SH){commit(()=>{const used=st.members.map(m=>m.color);const id=uid();st.members.push({id,name:'メンバー'+(st.members.length+1),color:COLORS.find(c=>!used.includes(c))||COLORS[st.members.length%COLORS.length],busy:{},wk:{}});st.sel=id;st.pen='講義';st.tab='b'});setTimeout(()=>{const el=$('lnm');if(el){el.focus();el.select()}});}
   else if(a==='clr'){commit(()=>{cur().busy={}});toast('基本を全部消しました（元に戻せます）')}
@@ -645,6 +721,8 @@ document.addEventListener('click',e=>{
   else if(a==='addgrp'&&SH)setGate('join');
   else if(a==='back'&&SH&&SH.gid)setGate(null);
   else if(a==='leavegrp')leaveGroup(b);
+  else if(a==='delgrp')deleteGroup(b);
+  else if(a==='handover')handover(b);
   else if(a==='code')showCode();
   else if(a==='delme')deleteMe(b);
   else if(a==='reload')location.reload();

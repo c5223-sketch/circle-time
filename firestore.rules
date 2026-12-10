@@ -1,47 +1,120 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
     function own(uid) {
       return request.auth != null && request.auth.uid == uid;
-    }
-    // 正しいコードで、その班への参加を済ませた人
-    function inGroup(gid) {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/groups/$(gid)/joins/$(request.auth.uid));
     }
     function textSize(v, min, max) {
       return v is string && v.size() >= min && v.size() <= max;
     }
+    // 正しいコードで、その班への参加を済ませた人
+    function joined(gid) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/teams/$(gid)/joins/$(request.auth.uid));
+    }
+    // 1年以上だれも開いていない班
+    function expired(gid) {
+      return get(/databases/$(database)/documents/activity/$(gid)).data.at < request.time - duration.value(365, 'd');
+    }
+    function teamGoneAfter(gid) {
+      return !existsAfter(/databases/$(database)/documents/teams/$(gid));
+    }
 
-    // 班の名前とコード。ログインした人なら作れる。見られるのはその班のメンバーだけ
-    match /groups/{gid} {
-      allow get: if inGroup(gid);
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['name', 'code', 'owner'])
+    // 班の名前・コード・作成者
+    match /teams/{gid} {
+      allow get: if signedIn()
+        && (joined(gid) || (resource != null && (resource.data.owner == request.auth.uid || expired(gid))));
+
+      // 作成：1人1つまで、同じ名前は不可（owners と names を同時に作れたときだけ成功する）
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'code', 'owner', 'nid'])
         && request.resource.data.owner == request.auth.uid
         && textSize(request.resource.data.name, 1, 30)
-        && textSize(request.resource.data.code, 6, 50);
+        && textSize(request.resource.data.code, 6, 50)
+        && textSize(request.resource.data.nid, 1, 50)
+        && getAfter(/databases/$(database)/documents/owners/$(request.auth.uid)).data.gid == gid
+        && getAfter(/databases/$(database)/documents/names/$(request.resource.data.nid)).data.gid == gid
+        && existsAfter(/databases/$(database)/documents/activity/$(gid));
+
+      // 引き継ぎ：作成者が、まだ自分の班を持っていないメンバーに渡す
+      allow update: if signedIn()
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner'])
+        && request.resource.data.owner is string
+        && request.resource.data.owner != request.auth.uid
+        && exists(/databases/$(database)/documents/teams/$(gid)/joins/$(request.resource.data.owner))
+        && getAfter(/databases/$(database)/documents/owners/$(request.resource.data.owner)).data.gid == gid
+        && !existsAfter(/databases/$(database)/documents/owners/$(request.auth.uid));
+
+      // 削除：作成者本人か、1年以上使われていないとき
+      allow delete: if signedIn()
+        && (resource.data.owner == request.auth.uid || expired(gid))
+        && !existsAfter(/databases/$(database)/documents/owners/$(resource.data.owner))
+        && !existsAfter(/databases/$(database)/documents/names/$(resource.data.nid))
+        && !existsAfter(/databases/$(database)/documents/activity/$(gid));
 
       // 参加の記録。コードが一致したときだけ、本人が作れる
       match /joins/{uid} {
         allow get, delete: if own(uid);
         allow create: if own(uid)
           && request.resource.data.keys().hasOnly(['code'])
-          && request.resource.data.code == get(/databases/$(database)/documents/groups/$(gid)).data.code;
+          && request.resource.data.code == getAfter(/databases/$(database)/documents/teams/$(gid)).data.code;
       }
 
       // 表示名と「空き／埋まり」。班のメンバー全員が読め、書けるのは本人だけ
       match /members/{uid} {
-        allow read: if inGroup(gid);
-        allow create, update: if own(uid) && inGroup(gid)
+        allow read: if joined(gid);
+        allow create, update: if own(uid) && joined(gid)
+          && exists(/databases/$(database)/documents/teams/$(gid))
           && request.resource.data.keys().hasOnly(['name', 'b', 'w'])
           && textSize(request.resource.data.name, 1, 20)
           && request.resource.data.b is string
           && request.resource.data.b.matches('^[01]{49}$')
           && request.resource.data.w is map
           && request.resource.data.w.size() <= 4;
-        allow delete: if own(uid);
+        // 本人が抜けるとき、または作成者が班を消すとき
+        allow delete: if own(uid)
+          || (signedIn() && get(/databases/$(database)/documents/teams/$(gid)).data.owner == request.auth.uid);
       }
+    }
+
+    // 班の名前 → 班のID
+    match /names/{nid} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['gid'])
+        && getAfter(/databases/$(database)/documents/teams/$(request.resource.data.gid)).data.nid == nid
+        && getAfter(/databases/$(database)/documents/teams/$(request.resource.data.gid)).data.owner == request.auth.uid;
+      allow delete: if signedIn() && teamGoneAfter(resource.data.gid);
+    }
+
+    // その人が作った班。書き換えは不可なので、1人1つに限られる
+    match /owners/{uid} {
+      allow get: if own(uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['gid'])
+        && getAfter(/databases/$(database)/documents/teams/$(request.resource.data.gid)).data.owner == uid
+        && (own(uid)
+          || get(/databases/$(database)/documents/teams/$(request.resource.data.gid)).data.owner == request.auth.uid);
+      allow delete: if signedIn()
+        && (teamGoneAfter(resource.data.gid)
+          || getAfter(/databases/$(database)/documents/teams/$(resource.data.gid)).data.owner != uid);
+    }
+
+    // 班が最後に開かれた日時（班の名前などは含まない）
+    match /activity/{gid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/teams/$(gid)).data.owner == request.auth.uid;
+      allow update: if joined(gid)
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+      allow delete: if signedIn() && teamGoneAfter(gid);
     }
 
     // 表示名と、入っている班の一覧。本人だけが読み書きできる
