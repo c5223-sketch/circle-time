@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>サークル作業時間合わせ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: 大学生が授業の合間に使う道具
+   IDEA 大学の時間割表。基本（毎週の時間割）に、今週・来週だけの変更を重ねる
+   PICTURE 月〜日 × 1〜7限の大きな週表。空いている人数ほど濃いコバルト、条件を満たす枠に黄色の印
+   COLOUR 白地、墨、コバルト #2747d6 が主、黄 #ffd400 が印、予定の種類は 講義=墨 / バイト=朱 / その他=灰
+   TYPE Zen Kaku Gothic New + 数字は Inter Tight
+   LAYOUT PC は左に週表(追従)、右に「そろう時間」と入力。スマホは タイトル→週表→そろう時間→入力 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121418);--ink:light-dark(#15171c,#eceef2);--mut:light-dark(#5d636e,#a2a8b3);--line:light-dark(#e1e4ea,#2b2f38);--cell:light-dark(#f2f3f6,#1b1e25);--panel:light-dark(#f7f8fa,#181b21);--free:light-dark(#2747d6,#5f7dff);--hi:#ffd400;--k0:light-dark(#2f3542,#59627a);--k1:#e4572e;--k2:light-dark(#8a8f99,#6b707a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.num,.c,.win time,.pl span,.hd small{font-family:"Inter Tight","Zen Kaku Gothic New",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{padding:28px max(4vw,16px) 18px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.sum{margin:0;color:var(--mut)}
+.sum strong{color:var(--ink)}
+.mode{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;font-size:14px;font-weight:700;padding:3px 10px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.mode i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.mode.live i{background:#1f9d55}
+main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding:22px max(4vw,16px) 40px;max-width:1320px}
+.left{align-self:start;position:sticky;top:12px}
+h2{font-size:22px;line-height:1.2;margin:0}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{min-height:44px;padding:6px 14px;border:0;background:var(--bg);color:var(--ink);font-size:15px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.seg small{font-size:13px;opacity:.75;margin-left:4px}
+.grid,.tt{display:grid;grid-template-columns:4.6em repeat(7,minmax(0,1fr));gap:3px}
+.hd{text-align:center;font-weight:700;padding:4px 0;font-size:15px;line-height:1.2;border-radius:5px}
+.hd small{display:block;font-size:13px;font-weight:500;color:var(--mut)}
+.hd.we{color:var(--mut)}
+.hd.td{background:var(--hi);color:#1a1600}
+.hd.td small{color:#1a1600}
+.pl{font-size:13px;color:var(--mut);line-height:1.2;padding-right:6px;align-self:center;white-space:nowrap}
+.pl b{display:block;color:var(--ink);font-size:15px}
+.gap{grid-column:1/-1;font-size:13px;color:var(--mut);padding:2px 0 2px 4.6em;border-top:1px dashed var(--line);margin-top:3px}
+.c{height:52px;border:0;border-radius:5px;padding:0;font-size:22px;font-weight:700;cursor:pointer;color:var(--ink);background:color-mix(in srgb,var(--free) var(--p),var(--cell));position:relative}
+.c small{font-size:13px;font-weight:500;opacity:.75}
+.c.dk{color:#fff}
+.c.ok::after{content:"";position:absolute;left:4px;top:5px;bottom:5px;width:4px;border-radius:2px;background:var(--hi)}
+.c.past{background:repeating-linear-gradient(135deg,var(--cell) 0 6px,var(--bg) 6px 12px);color:var(--mut);font-size:13px;font-weight:500}
+.c.pk{outline:2px solid var(--ink);outline-offset:-1px;z-index:1}
+.c.on{outline:3px solid var(--hi);outline-offset:-1px;z-index:2}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:1px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:12px 0 0;font-size:14px;color:var(--mut)}
+.ramp{display:inline-block;width:90px;height:12px;border-radius:3px;background:linear-gradient(90deg,var(--cell),var(--free));vertical-align:-1px;margin:0 6px}
+.mk{display:inline-block;width:4px;height:13px;background:var(--hi);border-radius:2px;vertical-align:-2px;margin-right:6px}
+.det{margin-top:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:74px;font-size:15px}
+.det p{margin:0 0 4px}
+.tag{display:inline-flex;align-items:center;gap:5px;margin:2px 8px 2px 0;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--m)}
+.card{border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:22px;background:var(--bg)}
+.card h2{margin-bottom:12px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:12px;align-items:center}
+label{font-size:14px;color:var(--mut)}
+select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:6px;padding:8px 10px;min-height:44px}
+button{font:inherit;cursor:pointer}
+.btn{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--bg);color:var(--ink);font-size:15px}
+.btn:hover{background:var(--panel)}
+.btn:disabled{opacity:.45;cursor:default}
+.wins{list-style:none;margin:0;padding:0}
+.win{width:100%;display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 4px;color:var(--ink)}
+.win:hover{background:var(--panel)}
+.win.pk{background:color-mix(in srgb,var(--hi) 22%,var(--bg))}
+.win .d{font-size:26px;font-weight:700;line-height:1}
+.win .d small{display:block;font-size:13px;font-weight:500;color:var(--mut);margin-top:4px;font-family:"Inter Tight",sans-serif}
+.win .r{font-size:20px;font-weight:700;white-space:nowrap}
+.win time{font-size:15px;font-weight:500;color:var(--mut);margin-left:8px;white-space:nowrap}
+.win small{color:var(--mut);font-size:14px;white-space:nowrap}
+.why{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.why b{font-size:13px;font-weight:500;padding:1px 8px;border-radius:10px;white-space:nowrap;background:var(--panel);border:1px solid var(--line)}
+.why .t-aki{background:color-mix(in srgb,var(--free) 14%,var(--bg));border-color:color-mix(in srgb,var(--free) 40%,var(--line))}
+.why .t-zen{background:color-mix(in srgb,var(--hi) 25%,var(--bg));border-color:color-mix(in srgb,var(--hi) 70%,var(--line))}
+.hd em{display:block;font-style:normal;font-size:13px;font-weight:700;color:light-dark(#7a5c00,#ffd400)}
+.hd em.no{color:var(--line);font-weight:500}
+.hd.td em{color:#1a1600}
+.empty{color:var(--mut);margin:8px 0 0}
+.mems{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{min-height:44px;padding:6px 14px 6px 10px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.chip[aria-pressed=true]{border-color:var(--m);box-shadow:inset 0 0 0 2px var(--m);font-weight:700}
+.chip.st{min-height:36px;cursor:default}
+.priv{font-size:14px;margin:0 0 12px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--hi) 18%,var(--bg));border:1px solid color-mix(in srgb,var(--hi) 60%,var(--line))}
+.warn{font-size:14px;margin:0 0 12px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,#d62828 10%,var(--bg));border:1px solid color-mix(in srgb,#d62828 45%,var(--line))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.row input[type=text]{flex:1 1 10em}
+.tabs{margin-bottom:12px}
+.pens{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.pen{min-height:44px;padding:6px 14px;border-radius:6px;border:2px solid var(--line);background:var(--bg);color:var(--ink);display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.pen i{width:16px;height:16px;border-radius:3px;background:var(--k)}
+.pen.er i{background:none;border:2px dashed var(--mut)}
+.pen[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.hint{font-size:14px;color:var(--mut);margin:0 0 10px}
+.tt{touch-action:none;user-select:none;-webkit-user-select:none}
+.tt.ro{touch-action:auto;opacity:.6}
+.tt .pl b{font-size:14px}
+.lec{height:44px;border:1px dashed var(--line);border-radius:5px;background:var(--bg);color:#fff;font-size:13px;font-weight:700;padding:0}
+.lec.k0{background:var(--k0);border:1px solid var(--k0)}
+.lec.k1{background:var(--k1);border:1px solid var(--k1)}
+.lec.k2{background:var(--k2);border:1px solid var(--k2)}
+.lec.inh{opacity:.38}
+.lec.off{border:2px solid var(--free);color:var(--free);background:var(--bg)}
+.cnt{font-size:14px;color:var(--mut);margin:10px 0 0}
+details{margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.stat{font-size:14px;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.gate{max-width:460px;margin:28px auto;padding:0 16px 40px}
+.gate form,.acct form{display:grid;gap:6px}
+.gate input,.gate .btn{width:100%}
+.gate label{margin-top:8px}
+.gate .go{margin-top:16px;background:var(--ink);color:var(--bg);font-weight:700}
+.gate .sub{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.grp{margin:14px 0 0}
+.grp select{flex:0 1 16em}
+.danger{border-color:#d62828}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.left{position:static}}
+@media(max-width:600px){.grid,.tt{grid-template-columns:3.4em repeat(7,minmax(0,1fr));gap:2px}.gap{padding-left:3.4em}.pl{font-size:12px;padding-right:3px}.c{height:46px;font-size:19px}.c small{display:none}.card{padding:14px}.seg button{padding:6px 10px}}
+</style>
+</head>
+<body>
+<header>
+  <p class="mode" id="mode"><i></i><span id="modeT">準備中</span></p>
+  <h1>サークル作業時間合わせ</h1>
+  <p class="sum" id="sum">集計中…</p>
+  <div class="row grp" id="grp" hidden><label for="gsel">班</label><select id="gsel"></select><button class="btn" data-act="addgrp">班を追加</button></div>
+</header>
+<section class="gate" id="gate" hidden></section>
+<main>
+  <section class="left" aria-labelledby="wk">
+    <div class="top"><h2 id="wk">週の空き状況</h2><div class="seg" id="views" role="group" aria-label="表示する週"></div></div>
+    <div class="grid" id="grid"></div>
+    <p class="key"><span>空いている人数 少<span class="ramp"></span>多</span><span><span class="mk"></span>条件を満たすコマ</span></p>
+    <div class="det" id="det"></div>
+  </section>
+  <section>
+    <div class="card">
+      <h2 id="wh">そろう時間</h2>
+      <div class="ctl">
+        <label for="thr">人数</label><select id="thr"></select>
+        <label for="min">長さ</label>
+        <select id="min"><option value="1">1コマ</option><option value="2">2コマ連続</option><option value="3">3コマ連続</option></select>
+        <label for="zk">全休の日</label>
+        <select id="zk"><option value="avoid">避ける</option><option value="prefer">優先する</option></select>
+        <label for="we">土日</label>
+        <select id="we"><option value="off">含めない</option><option value="on">含める</option></select>
+      </div>
+      <p class="hint">人数が多い順に、空きコマ（授業の合間）でそろう候補を上にします。ほかの人の予定は中身が見えないため、平日1〜5限の予定を授業とみなします。</p>
+      <ul class="wins" id="wins"></ul>
+    </div>
+    <div class="card">
+      <h2 id="eh">埋まっているコマを入力</h2>
+      <div id="msg"></div>
+      <div class="mems" id="mems"></div>
+      <div id="ed"></div>
+      <div class="foot"><button class="btn" data-act="undo" id="undo">元に戻す</button><span class="stat" id="stat"></span></div>
+      <details class="acct" id="acct" hidden>
+        <summary>班とアカウント</summary>
+        <div class="row"><button class="btn" data-act="code">この班のコードを見る</button><button class="btn" data-act="leavegrp">この班を抜ける</button></div>
+        <p class="hint" id="codeOut" role="status"></p>
+        <div class="row"><label for="nm">表示名</label><input type="text" id="nm" maxlength="20"><button class="btn" data-act="logout">ログアウト</button></div>
+        <div class="row"><button class="btn danger" id="delBtn" data-act="delme">アカウントと予定を削除</button></div>
+      </details>
+      <div id="localOnly">
+        <details>
+          <summary>データの受け渡し</summary>
+          <p class="note">お試しモードのデータはこのブラウザだけに保存されます。下の文字列をコピーして送り、相手は「読み込む」に貼り付けると同じ内容を見られます。</p>
+          <textarea id="out" readonly aria-label="書き出しデータ"></textarea>
+          <div class="foot"><button class="btn" data-act="copy">コピー</button></div>
+          <textarea id="inp" aria-label="読み込むデータ" placeholder="受け取ったデータを貼り付け"></textarea>
+          <div class="foot"><button class="btn" data-act="import">読み込む</button><button class="btn" data-act="sample">サンプルに戻す</button></div>
+        </details>
+        <p class="note">お試しモードで最初に入っている5人の予定はサンプルです。</p>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script>
+<script>
+{
+const DAYS=['月','火','水','木','金','土','日'];
+const PER=[[525,615],[630,720],[780,870],[885,975],[990,1080],[1095,1185],[1200,1290]];
+const NP=PER.length;
+const COLORS=['#e4572e','#7b2cbf','#0f8b8d','#c98a00','#c2185b','#3a86ff','#5b8c2a','#8d5524'];
+const KINDS=['講義','バイト','その他'];
+const WN=['今週','来週'];
+const KEY='circle-busy-v2',OLD='circle-busy-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+const uid=()=>Math.random().toString(36).slice(2,9);
+const span=(a,b)=>`${fmt(PER[a][0])}–${fmt(PER[b-1][1])}`;
+const pname=(a,b)=>b-a>1?`${a+1}〜${b}限`:`${a+1}限`;
+// 週の日付（ローカル日付で計算）
+const now=()=>new Date();
+const mon0=(()=>{const t=now();return new Date(t.getFullYear(),t.getMonth(),t.getDate()-(t.getDay()+6)%7)})();
+const wdate=(w,d)=>new Date(mon0.getFullYear(),mon0.getMonth(),mon0.getDate()+w*7+d);
+const ymd=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+const md=t=>`${t.getMonth()+1}/${t.getDate()}`;
+const wkKey=w=>ymd(wdate(w,0));
+const wkRange=w=>`${md(wdate(w,0))}〜${md(wdate(w,6))}`;
+const past=(w,d,p)=>{if(w!==0)return false;const t=now(),ti=(t.getDay()+6)%7;return d<ti||(d===ti&&PER[p][1]<=t.getHours()*60+t.getMinutes())};
+const isToday=(w,d)=>ymd(wdate(w,d))===ymd(now());
+const colorOf=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+
+const mk=(id,name,color,lec,job,oth=[])=>{const busy={};lec.forEach(k=>busy[k]='講義');job.forEach(k=>busy[k]='バイト');oth.forEach(k=>busy[k]='その他');return {id,name,color,busy,wk:{}}};
+const sample=()=>{
+  const s={sel:'a',thr:0,min:2,pen:'講義',view:0,tab:'b',members:[
+    mk('a','さくら',COLORS[0],['0-0','0-1','1-2','2-0','2-1','3-3','4-1'],['1-5','1-6','5-1','5-2','5-3']),
+    mk('b','はると',COLORS[1],['0-2','1-0','1-1','2-2','3-1','3-2','4-0'],['3-5','3-6','6-2','6-3','6-4']),
+    mk('c','みお',COLORS[2],['0-1','0-3','1-3','2-1','3-0','4-2','4-3'],['4-5','4-6'],['0-5']),
+    mk('d','そうた',COLORS[3],['0-0','1-1','1-2','2-3','3-2','4-1','4-4'],['2-5','2-6','5-4','5-5','5-6']),
+    mk('e','ゆい',COLORS[4],['0-2','1-4','2-0','2-2','3-3','3-4','4-0'],['6-1','6-2','6-3'],['1-0'])
+  ]};
+  s.members[0].wk[wkKey(1)]={'1-5':'空き','1-6':'空き'};
+  s.members[1].wk[wkKey(1)]={'2-3':'その他','2-4':'その他'};
+  s.members[3].wk[wkKey(0)]={'5-4':'空き','5-5':'空き','5-6':'空き'};
+  return s;
+};
+const toMin=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+m};
+const okK=k=>/^[0-6]-[0-6]$/.test(k);
+function clean(m,i){
+  const busy={},wk={};
+  if(m.busy&&typeof m.busy==='object')for(const [k,v] of Object.entries(m.busy))if(okK(k)&&KINDS.includes(v))busy[k]=v;
+  (m.lec||[]).forEach(k=>{if(okK(k))busy[k]='講義'});
+  (m.jobs||[]).forEach(j=>{if(!j||!(j.d>=0&&j.d<7))return;const s=toMin(j.s);let e=toMin(j.e);if(isNaN(s)||isNaN(e))return;if(e<=s)e=1440;const k=j.k==='講義'?'講義':j.k==='バイト'?'バイト':'その他';PER.forEach((p,pi)=>{if(p[0]<e&&p[1]>s)busy[j.d+'-'+pi]=k})});
+  const first=wkKey(0);
+  if(m.wk&&typeof m.wk==='object')for(const [w,o] of Object.entries(m.wk)){if(!/^\d{4}-\d{2}-\d{2}$/.test(w)||w<first||!o||typeof o!=='object')continue;const x={};for(const [k,v] of Object.entries(o))if(okK(k)&&(KINDS.includes(v)||v==='空き'))x[k]=v;if(Object.keys(x).length)wk[w]=x}
+  return {id:String(m.id||uid()),name:String(m.name||'メンバー').slice(0,20),color:/^#[0-9a-f]{6}$/i.test(m.color)?m.color:COLORS[i%COLORS.length],busy,wk};
+}
+let st=null,hist=[],pick=null,cell=null,drag=null;
+// SH: 共有モードの状態。null ならお試しモード（この端末だけ）
+let SH=null;
+const CFG=window.FIREBASE_CONFIG,SHARED=!!(CFG&&CFG.apiKey);
+// gate: ログイン前の画面（load/login/join/create/error）。null なら本体を表示
+let gate=SHARED?'load':null;
+try{const r=localStorage.getItem(KEY)||localStorage.getItem(OLD);if(r){const d=JSON.parse(r);if(Array.isArray(d.members))st={...d,members:d.members.map(clean)}}}catch(e){}
+if(!st)st=sample();
+const fix=()=>{if(![1,2,3].includes(st.min))st.min=2;if(!KINDS.includes(st.pen)&&st.pen!=='消す')st.pen='講義';if(st.view!==0&&st.view!==1)st.view=0;if(![0,1,'b'].includes(st.tab))st.tab='b';if(st.zk!=='prefer')st.zk='avoid';if(st.we!=='on')st.we='off'};
+const dayOn=d=>st.we==='on'||d<5;
+fix();
+const members=()=>SH?SH.list:st.members;
+const cur=()=>SH?SH.me:(st.members.find(m=>m.id===st.sel)||st.members[0]);
+const nameOf=m=>SH&&m.id===SH.id?'あなた':m.name;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}if(SH)queueSave()};
+const snap=()=>{hist.push(JSON.stringify(SH?SH.me:st));if(hist.length>60)hist.shift()};
+const commit=fn=>{snap();fn();save();render()};
+let tt;
+const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),1800)};
+const stat=t=>{$('stat').textContent=t};
+// w: 'b'（基本）または 0/1（週）。週の値＝その週の変更 → なければ基本
+const ov=(m,w,k)=>w==='b'?undefined:(m.wk[wkKey(w)]||{})[k];
+const eff=(m,w,k)=>{const o=ov(m,w,k);return o==='空き'?undefined:o||m.busy[k]};
+// 他の人は「埋まっているかどうか」だけ（49文字の0/1）を持つ
+const bitsOf=(m,w)=>w==='b'?m.b:(m.w[wkKey(w)]||m.b);
+const busyAt=(m,w,d,p)=>m.busy?!!eff(m,w,d+'-'+p):bitsOf(m,w)[d*NP+p]==='1';
+const toBits=(m,w)=>{let s='';for(let d=0;d<7;d++)for(let p=0;p<NP;p++)s+=eff(m,w,d+'-'+p)?'1':'0';return s};
+const need=()=>{const n=members().length;return Math.max(1,Math.min(n,st.thr>0?st.thr:n))};
+const freeAt=(d,p,w=st.view)=>members().filter(m=>!busyAt(m,w,d,p));
+const rowLabel=p=>`<div class="pl"><b>${p+1}限</b><span>${fmt(PER[p][0])}</span></div>`;
+const gapRow=p=>p===5?'<div class="gap">ここから夜（バイトが入りやすい時間）</div>':'';
+const dayHead=(w,zk)=>'<div></div>'+DAYS.map((d,i)=>{const z=zk?members().filter(m=>zenkyu(m,w,i)).length:0;return `<div class="hd${i>4?' we':''}${w!=='b'&&isToday(w,i)?' td':''}">${d}${w!=='b'?`<small>${md(wdate(w,i))}</small>`:''}${zk?`<em${z?'':' class="no"'}>${z?'全休'+z:'—'}</em>`:''}</div>`}).join('');
+
+// その日のその人の状態。1〜5限の予定を授業とみなす（ほかの人の予定の中身は見えないため）
+const LEC=5;
+const zenkyu=(m,w,d)=>{for(let p=0;p<NP;p++)if(busyAt(m,w,d,p))return false;return true};
+function kindOf(m,w,d,a,b){
+  if(zenkyu(m,w,d))return 'zen';
+  // 中身がわかる人（自分・お試しモード）は「講義」だけ、ほかの人は平日1〜5限の予定を授業とみなす
+  const lec=m.busy?p=>eff(m,w,d+'-'+p)==='講義':p=>d<5&&p<LEC&&busyAt(m,w,d,p);
+  let bf=false,af=false;for(let p=0;p<a;p++)if(lec(p))bf=true;for(let p=b;p<LEC;p++)if(lec(p))af=true;
+  return bf&&af?'aki':bf||af?'near':'away';
+}
+const KL={aki:'空きコマ',near:'授業の前後',away:'大学に来ない日',zen:'全休'};
+const score=k=>({aki:3,near:2,away:0,zen:st.zk==='prefer'?3:-3})[k];
+function windows(w){
+  const q=need(),out=[],ok=(d,p)=>!past(w,d,p)&&freeAt(d,p,w).length>=q;
+  for(let d=0;d<7;d++){if(!dayOn(d))continue;let i=0;while(i<NP){if(ok(d,i)){let j=i;while(j<NP&&ok(d,j))j++;
+    // 連続した空きの中で、ミーティングの長さ（st.min コマ）の置き方をすべて候補にする
+    for(let a=i;a+st.min<=j;a++){const b=a+st.min;
+      const ppl=members().filter(m=>{for(let p=a;p<b;p++)if(busyAt(m,w,d,p))return false;return true});
+      if(ppl.length<q)continue;
+      const g={aki:[],near:[],away:[],zen:[]};ppl.forEach(m=>g[kindOf(m,w,d,a,b)].push(m));
+      const sc=ppl.reduce((s,m)=>s+score(kindOf(m,w,d,a,b)),0);
+      out.push({d,a,b,lo:ppl.length,sc,g});
+    }
+    i=j}else i++}}
+  out.sort((x,y)=>y.lo-x.lo||y.sc-x.sc||(x.b-x.a)-(y.b-y.a)||x.d-y.d||x.a-y.a);
+  // 同じ日に重なる候補は、上位のものだけ残す
+  const kept=[];for(const x of out)if(!kept.some(k=>k.d===x.d&&k.a<x.b&&x.a<k.b))kept.push(x);
+  return kept;
+}
+function render(){
+  fix();
+  const all=members(),n=all.length,q=need(),w=st.view,ws=windows(w);
+  // モード表示
+  $('gate').hidden=!gate;document.querySelector('main').hidden=!!gate;$('acct').hidden=!SH;$('grp').hidden=!SH||!!gate;
+  $('mode').className='mode'+(SH?' live':'');
+  $('modeT').textContent=gate?(gate==='load'?'接続中…':'ログインしていません'):SH?`共有中・${n}人が参加`:'お試しモード（この端末だけに保存）';
+  $('localOnly').hidden=!!SH;
+  $('views').innerHTML=WN.map((t,i)=>`<button data-view="${i}" aria-pressed="${w===i}">${t}<small>${wkRange(i)}</small></button>`).join('');
+  // 週表
+  let h=dayHead(w,true);
+  for(let p=0;p<NP;p++){
+    h+=gapRow(p)+rowLabel(p);
+    for(let d=0;d<7;d++){
+      const c=freeAt(d,p).length,pc=n?Math.round(c/n*100):0,ps=past(w,d,p);
+      const inPick=pick&&pick.d===d&&p>=pick.a&&p<pick.b,isCell=cell&&cell.d===d&&cell.p===p;
+      h+=ps?`<button class="c past" data-d="${d}" data-p="${p}" aria-label="${DAYS[d]}曜${p+1}限 終了">済</button>`
+        :`<button class="c${pc>55?' dk':''}${n&&c>=q&&dayOn(d)?' ok':''}${inPick?' pk':''}${isCell?' on':''}" style="--p:${pc}%" data-d="${d}" data-p="${p}" aria-label="${DAYS[d]}曜${p+1}限 空き${c}人">${c}<small>/${n}</small></button>`;
+    }
+  }
+  $('grid').innerHTML=h;
+  // 詳細（予定の中身は自分のぶんだけ）
+  if(cell){
+    const k=cell.d+'-'+cell.p,fr=freeAt(cell.d,cell.p),busy=all.filter(m=>busyAt(m,w,cell.d,cell.p));
+    const tag=(m,s)=>`<span class="tag" style="--m:${esc(m.color)}"><span class="dot"></span>${esc(nameOf(m))}${s?'（'+esc(s)+'）':''}</span>`;
+    const why=m=>m.busy&&ov(m,w,k)?WN[w]+'だけ':'';
+    const what=m=>m.busy?eff(m,w,k)+(why(m)?'・'+why(m):''):'';
+    $('det').innerHTML=`<p><strong>${md(wdate(w,cell.d))}（${DAYS[cell.d]}）${cell.p+1}限 <span class="num">${span(cell.p,cell.p+1)}</span></strong>　空き ${fr.length}/${n}人</p><p>空き：${fr.map(m=>tag(m,why(m))).join('')||'なし'}</p><p>予定あり：${busy.map(m=>tag(m,what(m))).join('')||'なし'}</p>`;
+  } else $('det').innerHTML=`<p>マスを押すと、そのコマに空いている人と予定がある人を表示します。${SH?'予定の中身（講義・バイトなど）は本人にしか表示されません。':''}</p>`;
+  // 要約（両週）
+  const best=i=>{const x=windows(i)[0];return x?`${WN[i]}は <strong>${md(wdate(i,x.d))}（${DAYS[x.d]}）${pname(x.a,x.b)}</strong>`:`${WN[i]}は条件に合うコマなし`};
+  $('sum').innerHTML=gate?'メンバーの空き時間をまとめて、集まれるコマを探します。':n?`${n}人の時間割から集計。いちばん合うのは、${best(0)}、${best(1)}。`:'メンバーを追加すると集計が始まります。';
+  // 条件
+  $('wh').textContent=`そろう時間（${WN[w]} ${wkRange(w)}）`;
+  $('thr').innerHTML=all.map((_,k)=>n-k).map(v=>`<option value="${v===n?0:v}">${v===n?`全員（${n}人）`:v+'人以上'}</option>`).join('')||'<option value="0">全員</option>';
+  $('thr').value=String(st.thr>0&&st.thr<n?st.thr:0);
+  $('min').value=String(st.min);
+  $('zk').value=st.zk;
+  $('we').value=st.we;
+  const why=x=>['aki','near','zen','away'].filter(k=>x.g[k].length).map(k=>`<b class="t-${k}">${KL[k]} ${x.g[k].length}人</b>`).join('');
+  $('wins').innerHTML=ws.slice(0,8).map((x,k)=>{const on=pick&&pick.d===x.d&&pick.a===x.a;return `<li><button class="win${on?' pk':''}" data-w="${k}"><span class="d">${DAYS[x.d]}<small>${md(wdate(w,x.d))}</small></span><span><span class="r">${pname(x.a,x.b)}</span><time>${span(x.a,x.b)}</time></span><small class="num">${x.lo}/${n}人</small><span class="why">${why(x)}</span></button></li>`}).join('')||`<li class="empty">条件に合うコマがありません。人数か長さを下げてみてください。${st.we==='off'?'土日を含めると候補が見つかることもあります。':''}</li>`;
+  if(pick&&!cell){
+    const x=ws.find(v=>v.d===pick.d&&v.a===pick.a);
+    if(x){const tag=m=>`<span class="tag" style="--m:${esc(m.color)}"><span class="dot"></span>${esc(nameOf(m))}</span>`;
+      const out=all.filter(m=>!Object.values(x.g).some(a=>a.includes(m)));
+      $('det').innerHTML=`<p><strong>${md(wdate(w,x.d))}（${DAYS[x.d]}）${pname(x.a,x.b)} <span class="num">${span(x.a,x.b)}</span></strong>　${x.lo}/${n}人</p>`+['aki','near','away','zen'].filter(k=>x.g[k].length).map(k=>`<p>${KL[k]}：${x.g[k].map(tag).join('')}</p>`).join('')+(out.length?`<p>来られない：${out.map(tag).join('')}</p>`:'');}
+  }
+  render.ws=ws;
+  // 入力
+  const m=cur(),tb=st.tab,ro=!!(SH&&SH.ro);
+  $('eh').textContent=SH?'あなたの埋まっているコマ':'埋まっているコマを入力';
+  $('msg').innerHTML=SH?(SH.note?`<p class="warn">${esc(SH.note)}</p>`:'')+'<p class="priv">講義・バイトなどの中身はあなたにしか見えません。時間割は、入っているすべての班で共通です。ほかのメンバーに共有されるのは「どのコマが埋まっているか」だけで、書き換えられるのもあなただけです（管理者はデータベース上で確認できます）。</p>':'';
+  $('mems').innerHTML=SH
+    ?all.map(x=>`<span class="chip st" style="--m:${esc(x.color)}" aria-pressed="${x.id===SH.id}"><span class="dot"></span>${esc(nameOf(x))}</span>`).join('')
+    :st.members.map(x=>`<button class="chip" style="--m:${esc(x.color)}" data-mem="${esc(x.id)}" aria-pressed="${!!m&&x.id===m.id}"><span class="dot"></span>${esc(x.name)}</button>`).join('')+'<button class="chip" data-act="addm">＋ メンバー追加</button>';
+  if(!m){$('ed').innerHTML='<p class="empty">メンバーを追加してください。</p>';}
+  else{
+    let t=dayHead(tb);
+    for(let p=0;p<NP;p++){t+=gapRow(p)+rowLabel(p);for(let d=0;d<7;d++){const k=d+'-'+p,v=eff(m,tb,k),o=ov(m,tb,k);
+      const cls=v?' k'+KINDS.indexOf(v)+(tb!=='b'&&!o?' inh':''):(o==='空き'?' off':'');
+      t+=`<button class="lec${cls}" data-cell="${k}"${ro?' disabled':''} aria-label="${DAYS[d]}曜${p+1}限 ${v||'空き'}${o?'（変更）':''}">${v||(o==='空き'?'空き':'')}</button>`}}
+    const nOv=tb==='b'?0:Object.keys(m.wk[wkKey(tb)]||{}).length;
+    const cnt=tb==='b'?KINDS.map(k=>`${k} ${Object.values(m.busy).filter(v=>v===k).length}`).join('・'):`基本から ${nOv}コマ変更`;
+    const tabs=`<div class="seg tabs" role="group" aria-label="入力する週"><button data-tab="b" aria-pressed="${tb==='b'}">基本</button>${WN.map((x,i)=>`<button data-tab="${i}" aria-pressed="${tb===i}">${x}<small>${wkRange(i)}</small></button>`).join('')}</div>`;
+    const hint=tb==='b'?'毎週の時間割です。ペンを選んでマスをタップ、なぞると続けて塗れます。同じ種類のマスから始めると消せます。':`${WN[tb]}だけの変更を塗ります。薄い色は基本のままのコマです。休講やバイト休みは「消す」で塗ると、そのコマが空きになります。`;
+    const top=SH?''
+      :`<div class="row"><label for="lnm">名前</label><input type="text" id="lnm" value="${esc(m.name)}" maxlength="20"><button class="btn" data-act="delm">メンバー削除</button></div>`;
+    $('ed').innerHTML=`${top}
+${tabs}
+<div class="pens">${KINDS.map((k,i)=>`<button class="pen" style="--k:var(--k${i})" data-pen="${k}" aria-pressed="${st.pen===k}"><i></i>${k}</button>`).join('')}<button class="pen er" data-pen="消す" aria-pressed="${st.pen==='消す'}"><i></i>消す</button></div>
+<p class="hint">${hint}</p>
+<div class="tt${ro?' ro':''}" id="tt">${t}</div>
+<div class="foot"><span class="cnt" style="margin:0;flex:1">${esc(nameOf(m))}：${cnt}</span>${tb==='b'?`<button class="btn" data-act="clr"${ro?' disabled':''}>基本を全部消す</button>`:`<button class="btn" data-act="rst"${nOv&&!ro?'':' disabled'}>${WN[tb]}の変更をなくす</button>`}</div>`;
+  }
+  if(!SH)$('out').value=JSON.stringify({members:st.members});
+  $('undo').disabled=!hist.length||ro;
+}
+
+// ---- 共有モード ----
+let saving=false,dirty=false,saveTm=0;
+function queueSave(){dirty=true;clearTimeout(saveTm);saveTm=setTimeout(flush,700)}
+const pubOf=me=>({name:me.name,b:toBits(me,'b'),w:{[wkKey(0)]:toBits(me,0),[wkKey(1)]:toBits(me,1)}});
+async function flush(){
+  const s=SH;
+  if(!s||saving||!dirty||s.ro)return;
+  saving=true;dirty=false;
+  const me=s.me,det={busy:{...me.busy},wk:JSON.parse(JSON.stringify(me.wk))};
+  const pub=pubOf(me);
+  const dj=norm(det),pj=norm(pub);
+  try{
+    const todo=Object.keys(s.groups).filter(g=>s.lastPub[g]!==pj),wrote=dj!==s.lastDet||todo.length>0;
+    if(wrote)stat('保存中…');
+    if(dj!==s.lastDet){await S.savePlan(s.id,det);s.lastDet=dj}
+    // 入っているすべての班に「空き／埋まり」を反映する
+    for(const g of todo){
+      if(!s.groups[g])continue;
+      try{await S.saveMember(g,s.id,pub)}
+      catch(e){
+        if(!e||e.code!=='permission-denied')throw e;
+        if(g===s.gid){s.note='この班に予定を反映できませんでした。班から外された可能性があります。';if(SH===s)render()}
+      }
+      s.lastPub[g]=pj;
+    }
+    stat(wrote?'保存しました':'');
+  }catch(e){
+    const c=e&&e.code;
+    if(c==='permission-denied'){s.ro=true;s.note='予定を保存する権限がありません。ログインし直しても直らないときは、管理者に連絡してください。';stat('');if(SH===s)render()}
+    else if(c==='resource-exhausted')stat('今日の無料枠を使い切りました。明日もう一度保存してください');
+    else{dirty=true;stat('保存できませんでした。少しして再試行します');setTimeout(flush,4000)}
+    saving=false;return;
+  }
+  saving=false;
+  if(dirty)flush();
+}
+// キーの順番に左右されない比較用の文字列
+const norm=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
+function rebuild(){if(SH)SH.list=[SH.me,...SH.others.values()]}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveTm);flush()}});
+
+// ---- ログイン ----
+let S=null,unsub=null,gateBusy=false;
+const ERR={'auth/popup-blocked':'ログイン画面がブロックされました。ブラウザのポップアップを許可して、もう一度押してください。','auth/popup-closed-by-user':'ログインが途中で閉じられました。もう一度押してください。','auth/cancelled-popup-request':'ログインが途中で閉じられました。もう一度押してください。','auth/unauthorized-domain':'このURLではまだログインできません。管理者に連絡してください（Firebase の「承認済みドメイン」への追加が必要です）。','auth/operation-not-allowed':'Googleログインがまだ有効になっていません。管理者に連絡してください。','auth/user-mismatch':'別のGoogleアカウントが選ばれました。ログイン中のアカウントを選んでください。','auth/user-disabled':'このアカウントは止められています。管理者に連絡してください。','auth/too-many-requests':'失敗が続いたため一時的に止められています。しばらく待ってください。','auth/network-request-failed':'通信できませんでした。','unavailable':'通信できませんでした。','permission-denied':'データにアクセスできませんでした。直らないときは管理者に連絡してください（Firebase のルールが古い可能性があります）。','resource-exhausted':'今日の無料枠を使い切りました。明日もう一度お試しください。'};
+// LINE などのアプリ内ブラウザでは、Google がログインを受け付けない
+const INAPP=/\bLine\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+const errText=e=>(e&&ERR[e.code])||(e&&e.msg)||'うまくいきませんでした。少し待ってやり直してください。';
+const fail=msg=>{throw {msg}};
+const val=id=>$(id)?$(id).value:'';
+function setGate(g,msg=''){
+  // 参加と作成を切り替えても、入力した内容を残す
+  const old={gName:val('gName')||(SH?SH.me.name:''),gGrp:val('gGrp'),gCode:val('gCode')};
+  gate=g;
+  const f=(id,label,max,extra='')=>`<label for="${id}">${label}</label><input id="${id}" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="${max}" ${extra}>`;
+  const err=`<p class="warn" id="gErr" role="alert"${msg?'':' hidden'}>${esc(msg)}</p>`;
+  const has=SH&&(Object.keys(SH.me.busy).length||Object.keys(SH.me.wk).length);
+  const grp=(title,btn,other,label,note)=>`<h2>${title}</h2>${err}<form id="gf">${f('gName','表示名（班のメンバーに見えます）',20)}${f('gGrp','班の名前',30)}${f('gCode','班のコード'+(g==='create'?'（6文字以上）':''),50,g==='create'?'minlength="6"':'')}<button class="btn go">${btn}</button></form><p class="note">${note}${has?'前に入力した時間割は、この班にもそのまま反映されます。':''}</p><div class="sub"><button class="btn" data-gate="${other}">${label}</button>${SH&&SH.gid?'<button class="btn" data-act="back">戻る</button>':'<button class="btn" data-act="logout">別のアカウントを使う</button>'}</div>`;
+  const body={
+    load:()=>'<p class="empty">読み込んでいます…</p>',
+    error:()=>err+'<div class="sub"><button class="btn" data-act="reload">再読み込み</button><button class="btn" data-act="logout">ログアウト</button></div>',
+    login:()=>`<h2>ログイン</h2>${err}${INAPP?'<p class="warn">このアプリ内の画面ではログインできません。メニューの「ほかのブラウザで開く」などから、Safari や Chrome で開いてください。</p>':''}<button class="btn go" data-act="login">Googleでログイン</button><p class="note">大学用・個人用どちらのGoogleアカウントでも使えます。メールアドレスはほかのメンバーには表示されません（管理者は確認できます）。</p>`,
+    join:()=>grp('班に参加する','参加する','create','新しい班を作る','班の名前とコードは、班を作った人に聞いてください。'),
+    create:()=>grp('新しい班を作る','作って参加する','join','すでにある班に参加する','作ったら、班の名前とコードをメンバーに伝えてください。')
+  };
+  $('gate').innerHTML=g?`<div class="card">${body[g]()}</div>`:'';
+  for(const k in old)if($(k))$(k).value=old[k];
+  render();
+}
+// Googleのログイン画面を開く（ポップアップなので、ボタンを押した直後に呼ぶ）
+async function login(btn){
+  if(gateBusy||!S)return;
+  gateBusy=true;btn.disabled=true;$('gErr').hidden=true;
+  try{await enter(await S.login())}
+  catch(e){setGate('login',errText(e))}
+  finally{gateBusy=false;if(btn.isConnected)btn.disabled=false}
+}
+// 班の名前から、データベース上のIDを作る（全角・半角、大文字・小文字、空白の違いは同じ班とみなす）
+async function gidOf(name){
+  const t=name.normalize('NFKC').toLowerCase().replace(/\s/g,'');
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));
+  return 'g'+[...new Uint8Array(h)].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+// 班に参加する・班を作る
+async function submitGate(){
+  const s=SH;if(gateBusy||!S||!s)return;
+  const mode=gate,btn=document.querySelector('#gate .go');
+  gateBusy=true;btn.disabled=true;$('gErr').hidden=true;
+  try{
+    const name=val('gName').trim(),gname=val('gGrp').normalize('NFKC').trim().replace(/\s+/g,' ').slice(0,30),code=val('gCode').normalize('NFKC').trim();
+    if(!name)fail('表示名を入力してください。');
+    if(!gname)fail('班の名前を入力してください。');
+    if(mode==='create'&&code.length<6)fail('コードは6文字以上にしてください。');
+    const gid=await gidOf(gname);
+    if(s.groups[gid])fail('この班にはもう参加しています。');
+    if(Object.keys(s.groups).length>=20)fail('参加できる班は20個までです。');
+    const denied=msg=>e=>{if(e&&e.code==='permission-denied')fail(msg);throw e};
+    if(mode==='create')await S.createGroup(gid,{name:gname,code,owner:s.id}).catch(denied('同じ名前の班がすでにあります。別の名前にするか、「すでにある班に参加する」を選んでください。'));
+    if(!await S.joined(gid,s.id))await S.join(gid,s.id,code).catch(denied('班の名前かコードが違います。'));
+    const g=await S.group(gid),shown=(g&&g.name)||gname;
+    // 前に入力した時間割を、参加と同時に班へ反映する
+    s.me.name=name;
+    const pub=pubOf(s.me);
+    await S.saveMember(gid,s.id,pub);
+    await S.saveProfile(s.id,{name,groups:{[gid]:shown}});
+    s.groups[gid]=shown;s.lastPub[gid]=norm(pub);
+    openGroup(gid);queueSave();
+    toast(`「${shown}」${mode==='create'?'を作りました':'に参加しました'}`);
+  }catch(e){if($('gErr')){$('gErr').textContent=errText(e);$('gErr').hidden=false}}
+  finally{gateBusy=false;if(btn.isConnected)btn.disabled=false}
+}
+// ログイン後：自分のデータをすべて読み終えてから本体を出す（読めないまま空の予定で上書きしないため）
+async function enter(u){
+  setGate('load');
+  const id=u.uid,[prof,plan]=await Promise.all([S.profile(id),S.plan(id)]);
+  const c=clean({...(plan||{}),id},0),groups={};
+  for(const [k,v] of Object.entries((prof&&prof.groups)||{}))groups[k]=String(v);
+  if(unsub)unsub();unsub=null;
+  SH={id,me:{id,name:prof&&prof.name?String(prof.name).slice(0,20):'',color:colorOf(id),busy:c.busy,wk:c.wk},groups,gid:null,others:new Map(),list:[],ro:false,note:'',lastDet:plan?norm({busy:plan.busy||{},wk:plan.wk||{}}):'',lastPub:{}};
+  hist=[];stat('');rebuild();$('acct').open=false;
+  const ids=Object.keys(groups);
+  if(!ids.length){setGate('join');return}
+  let last=null;try{last=localStorage.getItem('circle-group')}catch(e){}
+  openGroup(groups[last]?last:ids[0]);
+  // 今週・来週の空き状況を、最新の日付で全部の班に共有し直す
+  queueSave();
+}
+// 表示する班を切り替える
+function openGroup(gid){
+  const s=SH;if(!s)return;
+  if(unsub)unsub();
+  s.gid=gid;s.others=new Map();s.note='';pick=null;cell=null;
+  try{localStorage.setItem('circle-group',gid)}catch(e){}
+  $('gsel').innerHTML=Object.entries(s.groups).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');
+  $('gsel').value=gid;$('nm').value=s.me.name;$('codeOut').textContent='';
+  rebuild();setGate(null);
+  const here=()=>SH===s&&s.gid===gid,LATE='共有データにまだつながりません。表示が古い可能性があります。';
+  const tm=setTimeout(()=>{if(here()){s.note=LATE;render()}},10000);
+  const stop=S.watch(gid,(docs,cached)=>{
+    if(!here())return;
+    if(!cached){clearTimeout(tm);if(s.note===LATE)s.note=''}
+    s.others=new Map();
+    for(const {id:mid,data:v} of docs){
+      if(mid===s.id||!/^[01]{49}$/.test(v.b))continue;
+      const w={};if(v.w&&typeof v.w==='object')for(const [k,x] of Object.entries(v.w))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&/^[01]{49}$/.test(x))w[k]=x;
+      s.others.set(mid,{id:mid,name:String(v.name||'メンバー').slice(0,20),color:colorOf(mid),b:v.b,w});
+    }
+    rebuild();render();
+  },()=>{clearTimeout(tm);if(here()){s.note='この班のデータを読み込めませんでした。ページを開き直しても直らないときは、班から外された可能性があります。';render()}});
+  unsub=()=>{clearTimeout(tm);stop()};
+}
+const idle=async()=>{while(saving)await new Promise(r=>setTimeout(r,100))};
+// 2回押したら実行する
+function sure(b,text){
+  if(b.dataset.sure==='1')return true;
+  const t=b.textContent;b.dataset.sure='1';b.textContent=text;
+  setTimeout(()=>{b.dataset.sure='';b.textContent=t},5000);
+  return false;
+}
+async function leaveGroup(b){
+  const s=SH;if(!s||!s.gid||gateBusy)return;
+  if(!sure(b,'もう一度押すと、この班を抜けます'))return;
+  const gid=s.gid,name=s.groups[gid];
+  gateBusy=true;b.disabled=true;
+  delete s.groups[gid];
+  try{
+    await idle();await S.leave(gid,s.id);await S.dropGroup(s.id,gid);
+    delete s.lastPub[gid];
+    const ids=Object.keys(s.groups);
+    if(ids.length)openGroup(ids[0]);
+    else{if(unsub)unsub();unsub=null;s.gid=null;s.others=new Map();rebuild();setGate('join')}
+    toast(`「${name}」を抜けました`);
+  }catch(e){s.groups[gid]=name;toast('抜けられませんでした。少し待ってやり直してください')}
+  finally{gateBusy=false;b.disabled=false}
+}
+async function showCode(){
+  const s=SH,gid=s&&s.gid;if(!gid)return;
+  try{const g=await S.group(gid);if(SH===s&&s.gid===gid)$('codeOut').textContent=`班の名前：${g.name}　コード：${g.code}`}
+  catch(e){toast('コードを読み込めませんでした')}
+}
+function endShared(){if(unsub)unsub();unsub=null;SH=null;hist=[];pick=null;cell=null;clearTimeout(saveTm);dirty=false;$('codeOut').textContent=''}
+async function logout(){
+  clearTimeout(saveTm);
+  if(dirty||saving){stat('保存中…');for(let i=0;i<50&&(dirty||saving);i++){flush();await new Promise(r=>setTimeout(r,100))}}
+  if(dirty&&!(SH&&SH.ro)&&!confirm('保存できていない変更があります。このままログアウトしますか？'))return;
+  await S.logout();
+}
+async function deleteMe(b){
+  const s=SH;if(!s||gateBusy)return;
+  if(!sure(b,'もう一度押すと削除（元に戻せません）'))return;
+  gateBusy=true;b.disabled=true;
+  let checked=false;
+  try{
+    await S.reauth();checked=true;
+    s.ro=true;clearTimeout(saveTm);dirty=false;
+    await idle();
+    for(const g of Object.keys(s.groups))await S.leave(g,s.id);
+    await S.removeMe(s.id);await S.deleteAccount();
+    endShared();setGate('login');toast('アカウントと予定を削除しました');
+  }catch(e){toast(checked?'削除しきれませんでした。ページを開き直してください':errText(e))}
+  finally{gateBusy=false;b.disabled=false}
+}
+async function initShared(){
+  try{S=(await import('./store.js')).open(CFG)}
+  catch(e){setGate('error','共有の仕組みを読み込めませんでした。通信状態を確認してください。');return}
+  S.onUser(u=>{
+    if(gateBusy)return;
+    if(!u){endShared();if(gate!=='login')setGate('login');return}
+    if(SH&&SH.id===u.uid)return;
+    gateBusy=true;
+    enter(u).catch(e=>setGate('error',errText(e))).finally(()=>{gateBusy=false});
+  });
+}
+document.addEventListener('submit',e=>{
+  if(e.target.id==='gf'){e.preventDefault();submitGate()}
+});
+
+// なぞり塗り
+function setCell(m,k,v){
+  const tb=st.tab;
+  if(tb==='b'){if(v)m.busy[k]=v;else delete m.busy[k];return}
+  const wk=wkKey(tb),o=m.wk[wk]||(m.wk[wk]={});
+  if((v||undefined)===m.busy[k])delete o[k];else o[k]=v||'空き';
+  if(!Object.keys(o).length)delete m.wk[wk];
+}
+const target=(m,k)=>st.pen==='消す'?null:(eff(m,st.tab,k)===st.pen?null:st.pen);
+function paint(el){
+  if(!el||!el.dataset.cell||!drag)return;
+  const k=el.dataset.cell,m=cur();if(!m||drag.done.has(k))return;
+  drag.done.add(k);setCell(m,k,drag.val);save();render();
+}
+document.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('[data-cell]');if(!el||e.button>0||el.disabled)return;
+  e.preventDefault();snap();
+  drag={val:target(cur(),el.dataset.cell),done:new Set()};paint(el);
+});
+document.addEventListener('pointermove',e=>{if(drag)paint(document.elementFromPoint(e.clientX,e.clientY))});
+const end=()=>{drag=null};
+document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.cell){if(e.detail===0){const m=cur(),k=b.dataset.cell;commit(()=>setCell(m,k,target(m,k)));const el=document.querySelector(`[data-cell="${k}"]`);if(el)el.focus()}return}
+  if(b.dataset.d!=null){cell={d:+b.dataset.d,p:+b.dataset.p};render();return}
+  if(b.dataset.w!=null){const x=render.ws[+b.dataset.w];pick=pick&&pick.d===x.d&&pick.a===x.a?null:x;cell=null;render();return}
+  if(b.dataset.view!=null){st.view=+b.dataset.view;pick=null;cell=null;save();render();return}
+  if(b.dataset.tab!=null){const t=b.dataset.tab;st.tab=t==='b'?'b':+t;if(t!=='b'){st.view=+t;pick=null;cell=null}save();render();return}
+  if(b.dataset.mem){st.sel=b.dataset.mem;save();render();return}
+  if(b.dataset.pen){st.pen=b.dataset.pen;save();render();return}
+  if(b.dataset.gate){if(!gateBusy)setGate(b.dataset.gate);return}
+  const a=b.dataset.act;
+  if(a==='addm'&&!SH){commit(()=>{const used=st.members.map(m=>m.color);const id=uid();st.members.push({id,name:'メンバー'+(st.members.length+1),color:COLORS.find(c=>!used.includes(c))||COLORS[st.members.length%COLORS.length],busy:{},wk:{}});st.sel=id;st.pen='講義';st.tab='b'});setTimeout(()=>{const el=$('lnm');if(el){el.focus();el.select()}});}
+  else if(a==='clr'){commit(()=>{cur().busy={}});toast('基本を全部消しました（元に戻せます）')}
+  else if(a==='rst'){const tb=st.tab;commit(()=>{delete cur().wk[wkKey(tb)]});toast(WN[tb]+'の変更をなくしました')}
+  else if(a==='delm'&&!SH){const m=cur();commit(()=>{st.members=st.members.filter(x=>x.id!==m.id);st.sel=st.members[0]?st.members[0].id:null});pick=null;cell=null;render();toast(m.name+' を削除しました（元に戻せます）')}
+  else if(a==='logout'&&S)logout().catch(()=>toast('ログアウトできませんでした'));
+  else if(a==='login')login(b);
+  else if(a==='addgrp'&&SH)setGate('join');
+  else if(a==='back'&&SH&&SH.gid)setGate(null);
+  else if(a==='leavegrp')leaveGroup(b);
+  else if(a==='code')showCode();
+  else if(a==='delme')deleteMe(b);
+  else if(a==='reload')location.reload();
+  else if(a==='undo'){if(hist.length){const prev=JSON.parse(hist.pop());if(SH){prev.name=SH.me.name;SH.me=prev;rebuild()}else st=prev;save();pick=null;render();toast('元に戻しました')}}
+  else if(a==='copy'){navigator.clipboard.writeText($('out').value).then(()=>toast('コピーしました'),()=>{$('out').select();toast('選択しました。手動でコピーしてください')})}
+  else if(a==='import'&&!SH){
+    try{const d=JSON.parse($('inp').value);if(!Array.isArray(d.members))throw 0;
+      const ok=d.members.filter(m=>m&&typeof m.name==='string').map(clean);
+      commit(()=>{st.members=ok;st.sel=ok[0]?ok[0].id:null;st.thr=0});$('inp').value='';pick=null;cell=null;render();toast(ok.length+'人分を読み込みました');
+    }catch(err){toast('読み込めませんでした。データを確認してください')}
+  }
+  else if(a==='sample'&&!SH){commit(()=>{st=sample()});pick=null;cell=null;render();toast('サンプルに戻しました')}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='lnm'){const v=t.value.trim();if(v)commit(()=>{cur().name=v.slice(0,20)});else render()}
+  else if(t.id==='nm'&&SH){const v=t.value.trim();if(v&&!SH.ro){SH.me.name=v.slice(0,20);save();S.saveProfile(SH.id,{name:SH.me.name}).then(()=>toast('表示名を変更しました'),()=>toast('表示名を保存できませんでした'))}t.value=SH.me.name}
+  else if(t.id==='gsel'&&SH&&SH.groups[t.value])openGroup(t.value);
+  else if(t.id==='thr'){st.thr=+t.value;pick=null;save();render()}
+  else if(t.id==='min'){st.min=+t.value;pick=null;save();render()}
+  else if(t.id==='zk'){st.zk=t.value;pick=null;save();render()}
+  else if(t.id==='we'){st.we=t.value;pick=null;save();render()}
+});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('undo').click()}});
+setInterval(()=>{if(!drag)render()},5*60*1000);
+render();
+if(SHARED){setGate('load');initShared()}
+}
+</script>
+</body>
+</html>
