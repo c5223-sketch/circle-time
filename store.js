@@ -6,12 +6,13 @@ import {getFirestore,doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,de
 
 // users/{uid}           表示名と、入っている班（本人だけ）
 // plans/{uid}           時間割の中身（本人だけ。すべての班で共通）
-// teams/{gid}           班の名前・コード・管理者（owner）
+// teams/{gid}           班の名前・コード・班長（owner）・休止中か（paused）・ミーティング（meetings）
 // teams/{gid}/joins     コードが合っていた人の記録
 // teams/{gid}/members   班のメンバーに見せる、表示名と「空き／埋まり」
 // teams/{gid}/observers 観測者（集計に数えない人）
 // names/{nid}           班の名前 → 班のID（同じ名前の班を防ぐ）
-// owners/{枠}           その人が管理者の班のID。枠は uid・uid_1・uid_2 の3つ（1人3つまで）
+// owners/{枠}           その人が班長の班のID。枠は uid・uid_1・uid_2 の3つ（1人3つまで）
+// admins/{uid}          全体の管理者（運営者が Firebase の画面で作る。アプリからは書けない）
 // activity/{gid}        班が最後に開かれた日時（1年使われない班を消すため）
 const KEEP_DAYS=365;
 // 班の中にある、1人分の記録（joins は最後に消す）
@@ -66,6 +67,12 @@ export function open(config){
       }
       throw err;
     },
+    isAdmin:async uid=>!!(await read('admins',uid)),
+    // すべての班（全体の管理者だけ）
+    watchTeams:(cb,err)=>onSnapshot(collection(db,'teams'),s=>cb(s.docs.map(d=>({id:d.id,data:d.data()}))),err),
+    // 休止中・ミーティングの変更（班長と全体の管理者）
+    setTeam:(gid,v)=>updateDoc(D('teams',gid),v),
+    isObserver:async(gid,uid)=>!!(await read('teams',gid,'observers',uid)),
     setCode:(gid,code)=>updateDoc(D('teams',gid),{code}),
     setObserver:(gid,uid,on)=>on?setDoc(D('teams',gid,'observers',uid),{on:true}):deleteDoc(D('teams',gid,'observers',uid)),
     kick:async(gid,uid)=>{for(const c of PARTS)await deleteDoc(D('teams',gid,c,uid))},

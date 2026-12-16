@@ -132,6 +132,26 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:
 .gate .sub{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .grp{margin:14px 0 0}
 .grp select{flex:0 1 16em}
+.act{font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,#1f9d55 16%,var(--bg));white-space:nowrap}
+.act.off{background:var(--cell);color:var(--mut)}
+.meets{margin:0 0 12px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--free) 45%,var(--line));border-radius:8px;background:color-mix(in srgb,var(--free) 7%,var(--bg));font-size:15px}
+.meets h3{font-size:15px;margin:0 0 2px}
+.meets p{margin:0}
+.meets ul{list-style:none;margin:0;padding:0}
+.meets li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-height:36px}
+.meets li .num{color:var(--mut);font-size:14px;flex:1}
+.meets .btn{font-size:14px;padding:4px 10px}
+.mtf{margin:8px 0 0}
+.c .mtg{position:absolute;left:0;right:0;bottom:1px;font:700 11px/1.2 "Inter Tight",sans-serif;font-style:normal;color:#1a1600;background:var(--hi);border-radius:0 0 4px 4px;letter-spacing:.04em}
+.adm{max-width:1320px;padding:0 max(4vw,16px)}
+.adm details{margin:16px 0 0;border:1px solid var(--line);border-radius:10px;padding:4px 16px;background:var(--panel)}
+.adm h3{font-size:16px;margin:8px 0 0}
+.adm ul{list-style:none;margin:4px 0 14px;padding:0}
+.adm li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.adm .rn{flex:1 1 9em;overflow-wrap:anywhere}
+.adm .num{color:var(--mut);font-size:14px}
+.adm .dup{font-size:13px;font-weight:700;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--hi) 30%,var(--bg))}
+.adm .btn{font-size:14px;padding:6px 10px}
 .roster{list-style:none;margin:4px 0 14px;padding:0}
 .roster li{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .roster .rn{flex:1 1 7em;overflow-wrap:anywhere}
@@ -153,14 +173,16 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:
   <p class="mode" id="mode"><i></i><span id="modeT">準備中</span></p>
   <h1>サークル作業時間合わせ</h1>
   <p class="sum" id="sum">集計中…</p>
-  <div class="row grp" id="grp" hidden><label for="gsel">班</label><select id="gsel"></select><span class="stat" id="owner"></span><button class="btn" data-act="addgrp">班を追加</button></div>
+  <div class="row grp" id="grp" hidden><label for="gsel">班</label><select id="gsel"></select><span class="act" id="act"></span><span class="stat" id="owner"></span><button class="btn" data-act="addgrp">班を追加</button></div>
 </header>
+<section class="adm" id="adm" hidden><details><summary id="admT">全体の管理</summary><div id="admB"></div></details></section>
 <section class="gate" id="gate" hidden></section>
 <main>
   <section class="left" aria-labelledby="wk">
     <div class="top"><h2 id="wk">週の空き状況</h2><div class="seg" id="views" role="group" aria-label="表示する週"></div></div>
+    <div class="meets" id="meets" hidden></div>
     <div class="grid" id="grid"></div>
-    <p class="key"><span>空いている人数 少<span class="ramp"></span>多</span><span><span class="mk"></span>条件を満たすコマ</span><span><span class="ngk"></span>希望しない人がいるコマ</span></p>
+    <p class="key"><span>空いている人数 少<span class="ramp"></span>多</span><span><span class="mk"></span>条件を満たすコマ</span><span><span class="ngk"></span>希望しない人・ほかの班のミーティングがある人がいるコマ</span></p>
     <div class="det" id="det"></div>
   </section>
   <section>
@@ -175,7 +197,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:
         <label for="we">土日</label>
         <select id="we"><option value="off">含めない</option><option value="on">含める</option></select>
       </div>
-      <p class="hint">人数が多い順です。同じ人数なら、「希望しない」人が少ない候補、空きコマ（授業の合間）でそろう候補を上にします。ほかの人の予定は中身が見えないため、平日1〜5限の予定を授業とみなします。</p>
+      <p class="hint">人数が多い順です。同じ人数なら、「希望しない」人やほかの班のミーティングがある人が少ない候補、空きコマ（授業の合間）でそろう候補を上にします。ほかの人の予定は中身が見えないため、平日1〜5限の予定を授業とみなします。</p>
       <ul class="wins" id="wins"></ul>
     </div>
     <div class="card" id="rosterCard" hidden>
@@ -190,12 +212,13 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:
       <div class="foot"><button class="btn" data-act="undo" id="undo">元に戻す</button><span class="stat" id="stat"></span></div>
       <details class="acct" id="acct" hidden>
         <summary>班とアカウント</summary>
-        <div class="row"><button class="btn" data-act="code">この班のコードを見る</button><button class="btn" data-act="leavegrp" id="leaveBtn">この班を抜ける</button></div>
+        <div class="row" id="grpRow"><button class="btn" data-act="code">この班のコードを見る</button><button class="btn" data-act="leavegrp" id="leaveBtn">この班を抜ける</button></div>
         <div id="ownBox" hidden>
-          <div class="row" id="hoRow"><label for="hoSel">管理者を</label><select id="hoSel"></select><button class="btn" data-act="handover">に引き継ぐ</button></div>
+          <div class="row" id="hoRow"><label for="hoSel">班長を</label><select id="hoSel"></select><button class="btn" data-act="handover">に引き継ぐ</button></div>
           <div class="row"><label for="newCode">新しいコード</label><input type="text" id="newCode" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="6文字以上"><button class="btn" data-act="setcode">コードを変更</button></div>
+          <div class="row"><button class="btn" data-act="pause" id="pauseBtn">班を休止中にする</button></div>
           <div class="row"><button class="btn danger" data-act="delgrp">この班を削除</button></div>
-          <p class="hint">あなたはこの班の管理者です。抜けたいときは、引き継ぐか削除してください。コードを変えても、参加中の人はそのまま使えます。削除しても、みんなの時間割は残ります。</p>
+          <p class="hint">あなたはこの班の班長です。抜けたいときは、引き継ぐか削除してください。コードを変えても、参加中の人はそのまま使えます。休止中にしても、メンバーと時間割は残ります。削除しても、みんなの時間割は残ります。</p>
         </div>
         <p class="hint" id="codeOut" role="status"></p>
         <div class="row"><label for="nm">表示名</label><input type="text" id="nm" maxlength="20"><button class="btn" data-act="logout">ログアウト</button></div>
@@ -294,11 +317,20 @@ const stat=t=>{$('stat').textContent=t};
 // w: 'b'（基本）または 0/1（週）。週の値＝その週の変更 → なければ基本
 const ov=(m,w,k)=>w==='b'?undefined:(m.wk[wkKey(w)]||{})[k];
 const eff=(m,w,k)=>{const o=ov(m,w,k);return o==='空き'?undefined:o||m.busy[k]};
-// 他の人は「空き=0・埋まり=1・希望しない=2」だけ（49文字）を持つ
+// 他の人は「空き=0・埋まり=1・希望しない=2・ほかの班のミーティング=3」だけ（49文字）を持つ
 const bitsOf=(m,w)=>w==='b'?m.b:(m.w[wkKey(w)]||m.b);
 const busyAt=(m,w,d,p)=>{if(!m.busy)return bitsOf(m,w)[d*NP+p]==='1';const v=eff(m,w,d+'-'+p);return !!v&&v!==NG};
 const ngAt=(m,w,d,p)=>m.busy?eff(m,w,d+'-'+p)===NG:bitsOf(m,w)[d*NP+p]==='2';
-const toBits=(m,w)=>{let s='';for(let d=0;d<7;d++)for(let p=0;p<NP;p++){const v=eff(m,w,d+'-'+p);s+=!v?'0':v===NG?'2':'1'}return s};
+// ほかの班のミーティング（自分が班員として出るもの）。人数には「空き」として数える
+const otherMeet=(gid,w,d,p)=>{
+  if(!SH||w==='b')return false;
+  const date=ymd(wdate(w,d));
+  return Object.entries(SH.info).some(([g,i])=>g!==gid&&!i.paused&&!i.obs&&i.meets.some(x=>x.date===date&&p>=x.a&&p<x.b));
+};
+const mtAt=(m,w,d,p)=>m.busy?!!SH&&!busyAt(m,w,d,p)&&otherMeet(SH.gid,w,d,p):bitsOf(m,w)[d*NP+p]==='3';
+// 「希望しない 1人」「ほかの班のミーティング 2人」のような注記
+const notes=(ng,mt)=>[ng?`希望しない ${ng}人`:'',mt?`ほかの班のミーティング ${mt}人`:''].filter(Boolean);
+const toBits=(m,w,gid)=>{let s='';for(let d=0;d<7;d++)for(let p=0;p<NP;p++){const v=eff(m,w,d+'-'+p);s+=v&&v!==NG?'1':otherMeet(gid,w,d,p)?'3':v?'2':'0'}return s};
 const need=()=>{const n=members().length;return Math.max(1,Math.min(n,st.thr>0?st.thr:n))};
 const freeAt=(d,p,w=st.view)=>members().filter(m=>!busyAt(m,w,d,p));
 const rowLabel=p=>`<div class="pl"><b>${p+1}限</b><span>${fmt(PER[p][0])}</span></div>`;
@@ -326,11 +358,12 @@ function windows(w){
       if(ppl.length<q)continue;
       const g={aki:[],near:[],away:[],zen:[]};ppl.forEach(m=>g[kindOf(m,w,d,a,b)].push(m));
       const sc=ppl.reduce((s,m)=>s+score(kindOf(m,w,d,a,b)),0);
-      const ng=ppl.filter(m=>{for(let p=a;p<b;p++)if(ngAt(m,w,d,p))return true;return false}).length;
-      out.push({d,a,b,lo:ppl.length,ng,sc,g});
+      const any=f=>ppl.filter(m=>{for(let p=a;p<b;p++)if(f(m,w,d,p))return true;return false}).length;
+      const ng=any(ngAt),mt=any(mtAt),bad=any((...x)=>ngAt(...x)||mtAt(...x));
+      out.push({d,a,b,lo:ppl.length,ng,mt,bad,sc,g});
     }
     i=j}else i++}}
-  out.sort((x,y)=>y.lo-x.lo||x.ng-y.ng||y.sc-x.sc||(x.b-x.a)-(y.b-y.a)||x.d-y.d||x.a-y.a);
+  out.sort((x,y)=>y.lo-x.lo||x.bad-y.bad||y.sc-x.sc||(x.b-x.a)-(y.b-y.a)||x.d-y.d||x.a-y.a);
   // 同じ日に重なる候補は、上位のものだけ残す
   const kept=[];for(const x of out)if(!kept.some(k=>k.d===x.d&&k.a<x.b&&x.a<k.b))kept.push(x);
   return kept;
@@ -346,24 +379,25 @@ function render(){
   $('localOnly').hidden=!!SH;
   $('views').innerHTML=WN.map((t,i)=>`<button data-view="${i}" aria-pressed="${w===i}">${t}<small>${wkRange(i)}</small></button>`).join('');
   // 週表
+  const mts=SH&&SH.team?meetsOf(SH.team):[],ownMt=(w,d,p)=>mts.some(x=>x.date===ymd(wdate(w,d))&&p>=x.a&&p<x.b);
   let h=dayHead(w,true);
   for(let p=0;p<NP;p++){
     h+=gapRow(p)+rowLabel(p);
     for(let d=0;d<7;d++){
-      const fr=freeAt(d,p),c=fr.length,ng=fr.filter(m=>ngAt(m,w,d,p)).length,pc=n?Math.round(c/n*100):0,ps=past(w,d,p);
+      const fr=freeAt(d,p),c=fr.length,ng=fr.filter(m=>ngAt(m,w,d,p)).length,mt=fr.filter(m=>mtAt(m,w,d,p)).length,own=ownMt(w,d,p),pc=n?Math.round(c/n*100):0,ps=past(w,d,p);
       const inPick=pick&&pick.d===d&&p>=pick.a&&p<pick.b,isCell=cell&&cell.d===d&&cell.p===p;
       h+=ps?`<button class="c past" data-d="${d}" data-p="${p}" aria-label="${DAYS[d]}曜${p+1}限 終了">済</button>`
-        :`<button class="c${pc>55?' dk':''}${n&&c>=q&&dayOn(d)?' ok':''}${inPick?' pk':''}${isCell?' on':''}${ng?' dl':''}" style="--p:${pc}%" data-d="${d}" data-p="${p}" aria-label="${DAYS[d]}曜${p+1}限 空き${c}人${ng?` うち希望しない${ng}人`:''}">${c}<small>/${n}</small></button>`;
+        :`<button class="c${pc>55?' dk':''}${n&&c>=q&&dayOn(d)?' ok':''}${inPick?' pk':''}${isCell?' on':''}${ng||mt?' dl':''}" style="--p:${pc}%" data-d="${d}" data-p="${p}" aria-label="${DAYS[d]}曜${p+1}限 空き${c}人${notes(ng,mt).map(x=>' うち'+x).join('')}${own?' この班のミーティング':''}">${c}<small>/${n}</small>${own?'<i class="mtg">MTG</i>':''}</button>`;
     }
   }
   $('grid').innerHTML=h;
   // 詳細（予定の中身は自分のぶんだけ）
   if(cell){
-    const k=cell.d+'-'+cell.p,fr=freeAt(cell.d,cell.p),ngs=fr.filter(m=>ngAt(m,w,cell.d,cell.p)),busy=all.filter(m=>busyAt(m,w,cell.d,cell.p));
+    const k=cell.d+'-'+cell.p,fr=freeAt(cell.d,cell.p),ngs=fr.filter(m=>ngAt(m,w,cell.d,cell.p)),sub=notes(ngs.length,fr.filter(m=>mtAt(m,w,cell.d,cell.p)).length),busy=all.filter(m=>busyAt(m,w,cell.d,cell.p));
     const tag=(m,s)=>`<span class="tag" style="--m:${esc(m.color)}"><span class="dot"></span>${esc(nameOf(m))}${s?'（'+esc(s)+'）':''}</span>`;
     const why=m=>m.busy&&ov(m,w,k)?WN[w]+'だけ':'';
     const what=m=>m.busy?eff(m,w,k)+(why(m)?'・'+why(m):''):'';
-    $('det').innerHTML=`<p><strong>${md(wdate(w,cell.d))}（${DAYS[cell.d]}）${cell.p+1}限 <span class="num">${span(cell.p,cell.p+1)}</span></strong>　空き ${fr.length}/${n}人${ngs.length?`（うち希望しない ${ngs.length}人）`:''}</p><p>空き：${fr.map(m=>tag(m,m.busy&&ngs.includes(m)?what(m):why(m))).join('')||'なし'}</p><p>予定あり：${busy.map(m=>tag(m,what(m))).join('')||'なし'}</p>`;
+    $('det').innerHTML=`<p><strong>${md(wdate(w,cell.d))}（${DAYS[cell.d]}）${cell.p+1}限 <span class="num">${span(cell.p,cell.p+1)}</span></strong>　空き ${fr.length}/${n}人${sub.length?`（うち${sub.join('、')}）`:''}</p><p>空き：${fr.map(m=>tag(m,m.busy&&ngs.includes(m)?what(m):why(m))).join('')||'なし'}</p><p>予定あり：${busy.map(m=>tag(m,what(m))).join('')||'なし'}</p>`;
   } else $('det').innerHTML=`<p>マスを押すと、そのコマに空いている人と予定がある人を表示します。${SH?'予定の中身（講義・バイトなど）は本人にしか表示されません。':''}</p>`;
   // 要約（両週）
   const best=i=>{const x=windows(i)[0];return x?`${WN[i]}は <strong>${md(wdate(i,x.d))}（${DAYS[x.d]}）${pname(x.a,x.b)}</strong>`:`${WN[i]}は条件に合うコマなし`};
@@ -375,19 +409,20 @@ function render(){
   $('min').value=String(st.min);
   $('zk').value=st.zk;
   $('we').value=st.we;
-  const why=x=>['aki','near','zen','away'].filter(k=>x.g[k].length).map(k=>`<b class="t-${k}">${KL[k]} ${x.g[k].length}人</b>`).join('')+(x.ng?`<b class="t-ng">△ 希望しない ${x.ng}人</b>`:'');
+  const why=x=>['aki','near','zen','away'].filter(k=>x.g[k].length).map(k=>`<b class="t-${k}">${KL[k]} ${x.g[k].length}人</b>`).join('')+notes(x.ng,x.mt).map(t=>`<b class="t-ng">△ ${t}</b>`).join('');
   $('wins').innerHTML=ws.slice(0,8).map((x,k)=>{const on=pick&&pick.d===x.d&&pick.a===x.a;return `<li><button class="win${on?' pk':''}" data-w="${k}"><span class="d">${DAYS[x.d]}<small>${md(wdate(w,x.d))}</small></span><span><span class="r">${pname(x.a,x.b)}</span><time>${span(x.a,x.b)}</time></span><small class="num">${x.lo}/${n}人</small><span class="why">${why(x)}</span></button></li>`}).join('')||`<li class="empty">条件に合うコマがありません。人数か長さを下げてみてください。${st.we==='off'?'土日を含めると候補が見つかることもあります。':''}</li>`;
   if(pick&&!cell){
     const x=ws.find(v=>v.d===pick.d&&v.a===pick.a);
     if(x){const tag=m=>`<span class="tag" style="--m:${esc(m.color)}"><span class="dot"></span>${esc(nameOf(m))}</span>`;
       const out=all.filter(m=>!Object.values(x.g).some(a=>a.includes(m)));
-      $('det').innerHTML=`<p><strong>${md(wdate(w,x.d))}（${DAYS[x.d]}）${pname(x.a,x.b)} <span class="num">${span(x.a,x.b)}</span></strong>　${x.lo}/${n}人${x.ng?`（うち希望しない ${x.ng}人）`:''}</p>`+['aki','near','away','zen'].filter(k=>x.g[k].length).map(k=>`<p>${KL[k]}：${x.g[k].map(tag).join('')}</p>`).join('')+(out.length?`<p>来られない：${out.map(tag).join('')}</p>`:'');}
+      $('det').innerHTML=`<p><strong>${md(wdate(w,x.d))}（${DAYS[x.d]}）${pname(x.a,x.b)} <span class="num">${span(x.a,x.b)}</span></strong>　${x.lo}/${n}人${x.bad?`（うち${notes(x.ng,x.mt).join('、')}）`:''}</p>`+['aki','near','away','zen'].filter(k=>x.g[k].length).map(k=>`<p>${KL[k]}：${x.g[k].map(tag).join('')}</p>`).join('')+(out.length?`<p>来られない：${out.map(tag).join('')}</p>`:'');}
   }
+  if(SH&&!gate)$('det').innerHTML+=meetForm(w);
   render.ws=ws;
   // 入力
   const m=cur(),tb=st.tab,ro=!!(SH&&SH.ro);
   $('eh').textContent=SH?'あなたの埋まっているコマ':'埋まっているコマを入力';
-  $('msg').innerHTML=SH?(SH.note?`<p class="warn">${esc(SH.note)}</p>`:'')+'<p class="priv">講義・バイトなどの中身はあなたにしか見えません。時間割は、入っているすべての班で共通です。ほかのメンバーに共有されるのは「どのコマが埋まっているか」だけで、書き換えられるのもあなただけです（アプリの運営者はデータベース上で確認できます）。「希望しない」は、画面には人数だけが表示されます。</p>'+(SH.obs.has(SH.id)?'<p class="warn">あなたはこの班の観測者なので、ここに入力した予定はこの班の集計に入りません。</p>':''):'';
+  $('msg').innerHTML=SH?(SH.note?`<p class="warn">${esc(SH.note)}</p>`:'')+'<p class="priv">講義・バイトなどの中身はあなたにしか見えません。時間割は、入っているすべての班で共通です。ほかのメンバーに共有されるのは「どのコマが埋まっているか」だけで、書き換えられるのもあなただけです（アプリの運営者はデータベース上で確認できます）。サークル全体の管理者は、入っていない班も含めて、空き状況を見られます。「希望しない」と「ほかの班のミーティング」は、画面には人数だけが表示されます。</p>'+(SH.obs.has(SH.id)?'<p class="warn">あなたはこの班の観測者なので、ここに入力した予定はこの班の集計に入りません。</p>':''):'';
   $('mems').innerHTML=SH?''
     :st.members.map(x=>`<button class="chip" style="--m:${esc(x.color)}" data-mem="${esc(x.id)}" aria-pressed="${!!m&&x.id===m.id}"><span class="dot"></span>${esc(x.name)}</button>`).join('')+'<button class="chip" data-act="addm">＋ メンバー追加</button>';
   if(!m){$('ed').innerHTML='<p class="empty">メンバーを追加してください。</p>';}
@@ -416,27 +451,27 @@ ${tabs}
 // ---- 共有モード ----
 let saving=false,dirty=false,saveTm=0;
 function queueSave(){dirty=true;clearTimeout(saveTm);saveTm=setTimeout(flush,700)}
-const pubOf=me=>({name:me.name,b:toBits(me,'b'),w:Object.fromEntries(WK.map(i=>[wkKey(i),toBits(me,i)]))});
+const pubOf=(me,gid)=>({name:me.name,b:toBits(me,'b',gid),w:Object.fromEntries(WK.map(i=>[wkKey(i),toBits(me,i,gid)]))});
 async function flush(){
   const s=SH;
   if(!s||saving||!dirty||s.ro)return;
   saving=true;dirty=false;
   const me=s.me,det={busy:{...me.busy},wk:JSON.parse(JSON.stringify(me.wk))};
-  const pub=pubOf(me);
-  const dj=norm(det),pj=norm(pub);
+  const pubs=Object.fromEntries(Object.keys(s.groups).map(g=>[g,pubOf(me,g)]));
+  const dj=norm(det);
   try{
-    const todo=Object.keys(s.groups).filter(g=>s.lastPub[g]!==pj),wrote=dj!==s.lastDet||todo.length>0;
+    const todo=Object.keys(s.groups).filter(g=>s.lastPub[g]!==norm(pubs[g])),wrote=dj!==s.lastDet||todo.length>0;
     if(wrote)stat('保存中…');
     if(dj!==s.lastDet){await S.savePlan(s.id,det);s.lastDet=dj}
     // 入っているすべての班に「空き／埋まり」を反映する
     for(const g of todo){
       if(!s.groups[g])continue;
-      try{await S.saveMember(g,s.id,pub)}
+      try{await S.saveMember(g,s.id,pubs[g])}
       catch(e){
         if(!e||e.code!=='permission-denied')throw e;
         if(g===s.gid){s.note='この班に予定を反映できませんでした。班から外された可能性があります。';if(SH===s)render()}
       }
-      s.lastPub[g]=pj;
+      s.lastPub[g]=norm(pubs[g]);
     }
     stat(wrote?'保存しました':'');
   }catch(e){
@@ -452,8 +487,8 @@ async function flush(){
 // キーの順番に左右されない比較用の文字列
 const norm=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
 // all：班の全員　list：集計に数える人（観測者を除く）
-function rebuild(){if(SH){SH.all=[SH.me,...SH.others.values()];SH.list=SH.all.filter(m=>!SH.obs.has(m.id))}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveTm);flush()}});
+function rebuild(){if(SH){SH.all=SH.guest?[...SH.others.values()]:[SH.me,...SH.others.values()];SH.list=SH.all.filter(m=>!SH.obs.has(m.id))}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveTm);flush()}else if(SH&&SH.gid&&Date.now()-SH.infoAt>6e5){const s=SH;loadInfo(s).then(()=>{if(SH===s){queueSave();render()}})}});
 
 // ---- ログイン ----
 let S=null,unsub=null,gateBusy=false;
@@ -463,11 +498,91 @@ const INAPP=/\bLine\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
 const errText=e=>(e&&ERR[e.code])||(e&&e.msg)||'うまくいきませんでした。少し待ってやり直してください。';
 const fail=msg=>{throw {msg}};
 const val=id=>$(id)?$(id).value:'';
-// owns：自分が管理者の班（枠 → 班のID）。1人3つまで
+// owns：自分が班長の班（枠 → 班のID）。1人3つまで
 const MAXOWN=3,slotsOf=id=>[id,id+'_1',id+'_2'];
 const full=()=>!!SH&&Object.keys(SH.owns).length>=MAXOWN;
 const owned=(s,gid)=>Object.values(s.owns).includes(gid);
 const disown=(s,gid)=>{for(const k of Object.keys(s.owns))if(s.owns[k]===gid)delete s.owns[k]};
+// ミーティングは「日付_開始_終了」（例：2026-12-22_3_5 は 4〜5限）の形で班に保存する。過ぎた日のものは除く
+function meetsOf(t){
+  const today=ymd(now());
+  return (Array.isArray(t.meetings)?t.meetings:[]).map(id=>{
+    const m=/^(\d{4}-\d{2}-\d{2})_([0-6])_([1-7])$/.exec(id);
+    return m&&+m[2]<+m[3]&&m[1]>=today?{id,date:m[1],a:+m[2],b:+m[3]}:null;
+  }).filter(Boolean).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.a-y.a);
+}
+const infoOf=(t,obs)=>({name:String(t.name||''),paused:t.paused===true,meets:meetsOf(t),obs:!!obs});
+// 入っているすべての班の、休止中かどうかとミーティングを読む
+async function loadInfo(s){
+  s.infoAt=Date.now();
+  await Promise.all(Object.keys(s.groups).map(async g=>{
+    try{const [t,o]=await Promise.all([S.team(g),S.isObserver(g,s.id)]);if(t&&s.groups[g])s.info[g]=infoOf(t,o)}catch(e){}
+  }));
+}
+// 開いている班の変化を反映し、ほかの班に見せる注記も更新する
+function syncInfo(s){
+  if(!s.team||!s.obsLoaded||s.guest)return;
+  const i=infoOf(s.team,s.obs.has(s.id));
+  if(norm(i)===norm(s.info[s.gid]||{}))return;
+  s.info[s.gid]=i;queueSave();
+}
+// 活動中の班を先に、休止中の班を後に並べる
+const canEdit=s=>!!s.team&&(s.team.owner===s.id||s.admin);
+const off=(s,g)=>!!(s.info[g]&&s.info[g].paused);
+const groupIds=s=>Object.keys(s.groups).sort((a,b)=>off(s,a)-off(s,b)||s.groups[a].localeCompare(s.groups[b],'ja'));
+const dayText=date=>{const [y,m,d]=date.split('-').map(Number);return `${m}/${d}（${DAYS[(new Date(y,m-1,d).getDay()+6)%7]}）`};
+function meetList(){
+  const s=SH,t=s&&s.team,box=$('meets');box.hidden=!t;if(!t)return;
+  const mine=canEdit(s),list=meetsOf(t);
+  const item=(x,extra)=>`<li><strong>${dayText(x.date)}${pname(x.a,x.b)}</strong><span class="num">${span(x.a,x.b)}</span>${extra}</li>`;
+  const others=s.guest?[]:Object.entries(s.info).filter(([g,i])=>g!==s.gid&&s.groups[g]&&!i.paused&&!i.obs).flatMap(([g,i])=>i.meets.map(x=>({...x,g}))).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.a-y.a);
+  const h=(t.paused?'<p><strong>この班は休止中です。</strong>'+(t.owner===s.id?'「班とアカウント」から再開できます。':mine?'上の「全体の管理」から再開できます。':'')+'</p>'
+    :`<h3>決まったミーティング</h3>${list.length?`<ul>${list.map(x=>item(x,mine?`<button class="btn" data-act="delmt" data-m="${x.id}">取り消す</button>`:'')).join('')}</ul>`:`<p class="stat">まだありません。${mine?'下の表のマスか「そろう時間」の候補を選ぶと、設定できます。':''}</p>`}`)
+    +(others.length?`<h3 style="margin-top:8px">あなたのほかの班（あなたにだけ表示）</h3><ul>${others.map(x=>item(x,`<span class="stat">${esc(s.groups[x.g])}</span>`)).join('')}</ul>`:'');
+  if(meetList.html!==h){meetList.html=h;box.innerHTML=h}
+}
+// 選んだコマ・候補を、ミーティングに設定するボタン（班長だけ）
+let mtLen=0;
+function meetForm(w){
+  const s=SH,t=s&&s.team,r=cell?{d:cell.d,a:cell.p}:pick?{d:pick.d,a:pick.a,b:pick.b}:null;
+  if(!t||!canEdit(s)||!r||past(w,r.d,r.a))return '';
+  if(t.paused)return '<p class="hint">休止中の班には、ミーティングを設定できません。</p>';
+  const date=ymd(wdate(w,r.d)),day=meetsOf(t).filter(x=>x.date===date);
+  let sel='';
+  if(cell){
+    // 次のミーティングか7限の終わりまでの長さを選べる
+    const max=Math.min(NP,...day.filter(x=>x.a>r.a).map(x=>x.a))-r.a,len=Math.min(mtLen||st.min,max);
+    r.b=r.a+len;
+    sel=`<label for="mtLen">長さ</label><select id="mtLen">${Array.from({length:max},(_,i)=>`<option value="${i+1}"${i+1===len?' selected':''}>${i+1}コマ</option>`).join('')}</select>`;
+  }
+  if(day.some(x=>x.a<r.b&&r.a<x.b))return '<p class="hint">この時間には、すでにミーティングがあります。変えるときは、先に取り消してください。</p>';
+  return `<div class="row mtf">${sel}<button class="btn" data-act="setmt" data-m="${date}_${r.a}_${r.b}">${dayText(date)}${pname(r.a,r.b)}をミーティングに設定</button></div>`;
+}
+// ボタンに data-g があれば「全体の管理」の一覧からの操作、なければ開いている班への操作
+const teamFor=b=>!SH?null:b.dataset.g?SH.teams&&SH.teams.get(b.dataset.g):SH.team;
+async function saveTeam(b,v,done){
+  const s=SH;if(!s||gateBusy||!(b.dataset.g?s.admin:canEdit(s)))return;
+  b.disabled=true;
+  try{await S.setTeam(b.dataset.g||s.gid,v);toast(done)}
+  catch(e){toast(e&&e.code==='permission-denied'?'設定できませんでした。アプリの運営者に、Firebase のルールが最新か確認してください':'設定できませんでした。少し待ってやり直してください')}
+  finally{b.disabled=false}
+}
+function setMeet(b){
+  const s=SH;if(!s||!s.team)return;
+  const ids=meetsOf(s.team).map(x=>x.id),id=b.dataset.m;
+  if(ids.includes(id))return;
+  if(ids.length>=30){toast('ミーティングは30件までです');return}
+  saveTeam(b,{meetings:[...ids,id]},'ミーティングを設定しました');
+}
+function delMeet(b){
+  if(!teamFor(b)||!sure(b,'もう一度押すと取り消し'))return;
+  saveTeam(b,{meetings:meetsOf(teamFor(b)).map(x=>x.id).filter(x=>x!==b.dataset.m)},'ミーティングを取り消しました');
+}
+function setPause(b){
+  const t=teamFor(b);if(!t)return;
+  const on=t.paused!==true;
+  saveTeam(b,{paused:on},on?'休止中にしました':'活動を再開しました');
+}
 function setGate(g,msg=''){
   // 参加と作成を切り替えても、入力した内容を残す
   const old={gName:val('gName')||(SH?SH.me.name:''),gGrp:val('gGrp'),gCode:val('gCode')},oldObs=!!($('gObs')&&$('gObs').checked);
@@ -479,9 +594,9 @@ function setGate(g,msg=''){
   const body={
     load:()=>'<p class="empty">読み込んでいます…</p>',
     error:()=>err+'<div class="sub"><button class="btn" data-act="reload">再読み込み</button><button class="btn" data-act="logout">ログアウト</button></div>',
-    login:()=>`<h2>ログイン</h2>${err}${INAPP?'<p class="warn">このアプリ内の画面ではログインできません。メニューの「ほかのブラウザで開く」などから、Safari や Chrome で開いてください。</p>':''}<button class="btn go" data-act="login">Googleでログイン</button><p class="note">大学用・個人用どちらのGoogleアカウントでも使えます。メールアドレスはほかのメンバーには表示されません（アプリの運営者は確認できます）。</p>`,
-    join:()=>grp('班に参加する','参加する','create','新しい班を作る','班の名前とコードは、班を作った人に聞いてください。'+(full()?'あなたはすでに3つの班の管理者なので、新しい班は作れません。':'')),
-    create:()=>grp('新しい班を作る','作って参加する','join','すでにある班に参加する','作った人が、その班の管理者になります。管理者になれる班は1人3つまでです。1年間だれも開かなかった班は、自動で削除されます。作ったら、班の名前とコードをメンバーに伝えてください。')
+    login:()=>`<h2>ログイン</h2>${err}${INAPP?'<p class="warn">このアプリ内の画面ではログインできません。メニューの「ほかのブラウザで開く」などから、Safari や Chrome で開いてください。</p>':''}<button class="btn go" data-act="login">Googleでログイン</button><p class="note">大学用・個人用どちらのGoogleアカウントでも使えます。メールアドレスはほかのメンバーには表示されません（アプリの運営者は確認できます）。サークル全体の管理者は、すべての班の、班員の表示名と空き状況を見られます。</p>`,
+    join:()=>grp('班に参加する','参加する','create','新しい班を作る','班の名前とコードは、班を作った人に聞いてください。'+(full()?'あなたはすでに3つの班の班長なので、新しい班は作れません。':'')),
+    create:()=>grp('新しい班を作る','作って参加する','join','すでにある班に参加する','作った人が、その班の班長になります。班長になれる班は1人3つまでです。1年間だれも開かなかった班は、自動で削除されます。作ったら、班の名前とコードをメンバーに伝えてください。')
   };
   $('gate').innerHTML=g?`<div class="card">${body[g]()}</div>`:'';
   for(const k in old)if($(k))$(k).value=old[k];
@@ -520,7 +635,7 @@ async function submitGate(){
     if(mode==='create'){
       if(gid)fail('同じ名前の班がすでにあります。別の名前にするか、「すでにある班に参加する」を選んでください。');
       const slot=slotsOf(s.id).find(k=>!s.owns[k]);
-      if(!slot)fail('管理者になれる班は、1人3つまでです。');
+      if(!slot)fail('班長になれる班は、1人3つまでです。');
       gid=await S.createTeam(s.id,slot,nid,gname,code).catch(denied('班を作れませんでした。ページを開き直して、もう一度試してください。'));
       s.owns[slot]=gid;
     }else{
@@ -531,7 +646,8 @@ async function submitGate(){
     if(obs)await S.setObserver(gid,s.id,true);
     // 前に入力した時間割を、参加と同時に班へ反映する
     s.me.name=name;
-    const pub=pubOf(s.me);
+    s.info[gid]=infoOf(t||{name:shown},obs);
+    const pub=pubOf(s.me,gid);
     await S.saveMember(gid,s.id,pub);
     await S.saveProfile(s.id,{name,groups:{[gid]:shown}});
     s.groups[gid]=shown;s.lastPub[gid]=norm(pub);
@@ -543,19 +659,21 @@ async function submitGate(){
 // ログイン後：自分のデータをすべて読み終えてから本体を出す（読めないまま空の予定で上書きしないため）
 async function enter(u){
   setGate('load');
-  const id=u.uid,[prof,plan,owns]=await Promise.all([S.profile(id),S.plan(id),S.ownedTeams(id,slotsOf(id))]);
+  const id=u.uid,[prof,plan,owns,admin]=await Promise.all([S.profile(id),S.plan(id),S.ownedTeams(id,slotsOf(id)),S.isAdmin(id).catch(()=>false)]);
   const c=clean({...(plan||{}),id},0),groups={};
   for(const [k,v] of Object.entries((prof&&prof.groups)||{}))groups[k]=String(v);
   // 班を作った直後に通信が切れた場合でも、自分の班を一覧に戻す
   if(prof)for(const g of Object.values(owns))if(!groups[g]){const t=await S.team(g);if(t){groups[g]=t.name;await S.saveProfile(id,{groups:{[g]:t.name}})}}
   if(unsub)unsub();unsub=null;
-  SH={id,me:{id,name:prof&&prof.name?String(prof.name).slice(0,20):'',color:colorOf(id),busy:c.busy,wk:c.wk},groups,gid:null,owns,team:null,obs:new Set(),all:[],loaded:false,others:new Map(),list:[],ro:false,note:'',lastDet:plan?norm({busy:plan.busy||{},wk:plan.wk||{}}):'',lastPub:{}};
+  SH={id,me:{id,name:prof&&prof.name?String(prof.name).slice(0,20):'',color:colorOf(id),busy:c.busy,wk:c.wk},groups,gid:null,owns,team:null,info:{},infoAt:0,guest:false,admin:false,teams:null,obs:new Set(),obsLoaded:false,all:[],loaded:false,others:new Map(),list:[],ro:false,note:'',lastDet:plan?norm({busy:plan.busy||{},wk:plan.wk||{}}):'',lastPub:{}};
+  SH.admin=admin;watchAdmin(SH);
   hist=[];stat('');rebuild();$('acct').open=false;
   sweep();
   const ids=Object.keys(groups);
   if(!ids.length){setGate('join');return}
+  await loadInfo(SH);
   let last=null;try{last=localStorage.getItem('circle-group')}catch(e){}
-  openGroup(groups[last]?last:ids[0]);
+  openGroup(groups[last]?last:groupIds(SH)[0]);
   // 今週から再来週までの空き状況を、最新の日付で全部の班に共有し直す
   queueSave();
 }
@@ -563,21 +681,22 @@ async function enter(u){
 function openGroup(gid){
   const s=SH;if(!s)return;
   if(unsub)unsub();
-  s.gid=gid;s.team=null;s.obs=new Set();s.loaded=false;s.others=new Map();s.note='';pick=null;cell=null;
-  try{localStorage.setItem('circle-group',gid)}catch(e){}
-  $('gsel').innerHTML=Object.entries(s.groups).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');
-  $('gsel').value=gid;$('nm').value=s.me.name;$('codeOut').textContent='';
+  // 全体の管理者が、入っていない班を見ているとき
+  s.guest=!s.groups[gid];
+  s.gid=gid;s.team=null;s.obs=new Set();s.obsLoaded=false;s.loaded=false;mtLen=0;s.others=new Map();s.note='';pick=null;cell=null;
+  if(!s.guest)try{localStorage.setItem('circle-group',gid)}catch(e){}
+  $('nm').value=s.me.name;$('codeOut').textContent='';
   rebuild();setGate(null);
   const here=()=>SH===s&&s.gid===gid,LATE='共有データにまだつながりません。表示が古い可能性があります。';
   const tm=setTimeout(()=>{if(here()){s.note=LATE;render()}},10000);
   const stop=S.watch(gid,(docs,cached)=>{
     if(!here())return;
     if(!cached){clearTimeout(tm);s.loaded=true;if(s.note===LATE)s.note=''}
-    if(!cached&&!docs.some(d=>d.id===s.id))S.joined(gid,s.id).then(j=>{if(!j&&here())goneGroup(gid)},()=>{});
+    if(!cached&&!s.guest&&!docs.some(d=>d.id===s.id))S.joined(gid,s.id).then(j=>{if(!j&&here())goneGroup(gid)},()=>{});
     s.others=new Map();
     for(const {id:mid,data:v} of docs){
       if(mid===s.id||!/^[0-2]{49}$/.test(v.b))continue;
-      const w={};if(v.w&&typeof v.w==='object')for(const [k,x] of Object.entries(v.w))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&/^[0-2]{49}$/.test(x))w[k]=x;
+      const w={};if(v.w&&typeof v.w==='object')for(const [k,x] of Object.entries(v.w))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&/^[0-3]{49}$/.test(x))w[k]=x;
       s.others.set(mid,{id:mid,name:String(v.name||'メンバー').slice(0,20),color:colorOf(mid),b:v.b,w});
     }
     rebuild();render();
@@ -587,12 +706,12 @@ function openGroup(gid){
     if(!t){if(!cached)goneGroup(gid);return}
     s.team=t;
     disown(s,gid);if(t.owner===s.id)s.owns[t.slot||t.owner]=gid;
-    render();
+    syncInfo(s);render();
   },e=>{if(here()&&e&&e.code==='permission-denied')goneGroup(gid)});
-  const stopObs=S.watchObservers(gid,ids=>{if(here()){s.obs=new Set(ids);rebuild();render()}},()=>{});
+  const stopObs=S.watchObservers(gid,ids=>{if(here()){s.obs=new Set(ids);s.obsLoaded=true;syncInfo(s);rebuild();render()}},()=>{});
   unsub=()=>{clearTimeout(tm);stop();stopTeam();stopObs()};
   // 最後に開かれた日を記録する（1日1回）
-  try{const k='circle-touch-'+gid,d=ymd(now());if(localStorage.getItem(k)!==d)S.touch(gid).then(()=>localStorage.setItem(k,d),()=>{})}catch(e){}
+  if(!s.guest)try{const k='circle-touch-'+gid,d=ymd(now());if(localStorage.getItem(k)!==d)S.touch(gid).then(()=>localStorage.setItem(k,d),()=>{})}catch(e){}
 }
 const idle=async()=>{while(saving)await new Promise(r=>setTimeout(r,100))};
 // 2回押したら実行する
@@ -604,13 +723,16 @@ function sure(b,text){
 }
 // 今の班がなくなったあと、別の班か参加画面に移る
 function nextGroup(s){
-  const ids=Object.keys(s.groups);
-  if(ids.length){openGroup(ids[0]);return}
-  if(unsub)unsub();unsub=null;s.gid=null;s.team=null;s.others=new Map();rebuild();setGate('join');
+  for(const g of Object.keys(s.info))if(!s.groups[g])delete s.info[g];
+  const ids=groupIds(s);
+  if(ids.length){openGroup(ids[0]);queueSave();return}
+  if(unsub)unsub();unsub=null;s.gid=null;s.guest=false;s.team=null;s.others=new Map();rebuild();setGate('join');
 }
 // 開いていた班が削除された（または外された）とき
 function goneGroup(gid){
-  const s=SH;if(!s||!s.groups[gid])return;
+  const s=SH;if(!s)return;
+  if(s.guest&&s.gid===gid){nextGroup(s);toast('この班は削除されたか、見られなくなりました');return}
+  if(!s.groups[gid])return;
   const name=s.groups[gid];
   delete s.groups[gid];delete s.lastPub[gid];
   disown(s,gid);
@@ -647,7 +769,7 @@ const deleteGroup=b=>groupAction(b,'もう一度押すと班を削除（元に�
 const handover=b=>groupAction(b,'もう一度押すと引き継ぎます',async(s,gid)=>{
   const to=$('hoSel').value,m=s.others.get(to);if(!m)return;
   try{await S.handover(gid,s.team,to,slotsOf(to))}
-  catch(e){if(!e||e.code!=='permission-denied')throw e;toast(`${m.name}さんはすでに3つの班の管理者なので、引き継げません`);return}
+  catch(e){if(!e||e.code!=='permission-denied')throw e;toast(`${m.name}さんはすでに3つの班の班長なので、引き継げません`);return}
   disown(s,gid);toast(`${m.name}さんに引き継ぎました`);
 });
 // 班員と観測者の名簿
@@ -656,12 +778,30 @@ function roster(){
   const t=s.team,mine=!!t&&t.owner===s.id,top=m=>t&&t.owner===m.id?0:1;
   const row=m=>{
     const me=m.id===s.id,o=s.obs.has(m.id),id=esc(m.id);
-    return `<li style="--m:${esc(m.color)}"><span class="dot"></span><span class="rn">${esc(m.name)}${me?'（あなた）':''}</span>${t&&t.owner===m.id?'<span class="bd">管理者</span>':''}${me||mine?`<button class="btn" data-act="role" data-uid="${id}">${o?(me?'班員になる':'班員にする'):(me?'観測者になる':'観測者にする')}</button>`:''}${mine&&!me?`<button class="btn danger" data-act="kick" data-uid="${id}">外す</button>`:''}</li>`;
+    return `<li style="--m:${esc(m.color)}"><span class="dot"></span><span class="rn">${esc(m.name)}${me?'（あなた）':''}</span>${t&&t.owner===m.id?'<span class="bd">班長</span>':''}${me||mine?`<button class="btn" data-act="role" data-uid="${id}">${o?(me?'班員になる':'班員にする'):(me?'観測者になる':'観測者にする')}</button>`:''}${mine&&!me?`<button class="btn danger" data-act="kick" data-uid="${id}">外す</button>`:''}</li>`;
   };
   const part=(title,note,list)=>`<h3>${title}（${list.length}人）<small>${note}</small></h3><ul class="roster">${list.map(row).join('')||'<li><span class="rn stat">いません</span></li>'}</ul>`;
   const all=[...s.all].sort((a,b)=>top(a)-top(b)||a.name.localeCompare(b.name,'ja'));
   const h=part('班員','　集計に数えます',all.filter(m=>!s.obs.has(m.id)))+part('観測者','　日程を見るだけで、集計に数えません',all.filter(m=>s.obs.has(m.id)));
   if(roster.html!==h){roster.html=h;$('roster').innerHTML=h}
+}
+// 全体の管理（全体の管理者だけ）：すべての班のミーティングと、活動中・休止中
+let unsubAdm=null;
+function watchAdmin(s){
+  if(unsubAdm)unsubAdm();unsubAdm=null;
+  if(!s.admin)return;
+  unsubAdm=S.watchTeams(ts=>{if(SH===s){s.teams=new Map(ts.map(t=>[t.id,t.data]));if(!drag)render()}},
+    ()=>{if(SH!==s)return;s.admin=false;s.teams=null;if(s.guest)nextGroup(s);else render()});
+}
+function adminUI(){
+  const s=SH,on=!!s&&s.admin&&!!s.teams;$('adm').hidden=!on;if(!on)return;
+  const ts=[...s.teams].map(([g,t])=>({g,name:String(t.name||'班'),paused:t.paused===true,meets:meetsOf(t)})).sort((a,b)=>a.paused-b.paused||a.name.localeCompare(b.name,'ja'));
+  const ms=ts.filter(t=>!t.paused).flatMap(t=>t.meets.map(x=>({...x,g:t.g,name:t.name}))).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.a-y.a);
+  const dup=x=>ms.some(y=>y.g!==x.g&&y.date===x.date&&y.a<x.b&&x.a<y.b);
+  const h=`<h3>これからのミーティング（活動中の班すべて）</h3><ul>${ms.map(x=>`<li><strong>${dayText(x.date)}${pname(x.a,x.b)}</strong><span class="num">${span(x.a,x.b)}</span><span class="rn">${esc(x.name)}${dup(x)?' <span class="dup">別の班と同じ時間</span>':''}</span><button class="btn" data-act="delmt" data-g="${esc(x.g)}" data-m="${x.id}">取り消す</button></li>`).join('')||'<li class="stat">まだありません。</li>'}</ul>`
+    +`<h3>すべての班（${ts.length}）</h3><ul>${ts.map(t=>`<li><span class="rn">${esc(t.name)}</span><span class="act${t.paused?' off':''}">${t.paused?'休止中':'活動中'}</span><button class="btn" data-act="opengrp" data-g="${esc(t.g)}">${t.paused?'空き状況を見る':'空き状況を見て設定'}</button><button class="btn" data-act="pause" data-g="${esc(t.g)}">${t.paused?'再開する':'休止中にする'}</button></li>`).join('')||'<li class="stat">班がまだありません。</li>'}</ul>`;
+  $('admT').textContent=`全体の管理（${ts.length}班）`;
+  if(adminUI.html!==h){adminUI.html=h;$('admB').innerHTML=h}
 }
 async function setRole(b){
   const s=SH;if(!s||!s.gid||gateBusy)return;
@@ -683,16 +823,22 @@ async function changeCode(b){
   catch(e){toast('コードを変更できませんでした')}
   finally{b.disabled=false}
 }
-// 管理者の表示と、管理者だけが使えるボタン
+// 班長の表示と、班長だけが使えるボタン
 function ownerUI(){
   const s=SH,t=s&&s.team,mine=!!t&&t.owner===s.id;
   const o=!t?'':mine?`${s.me.name}（あなた）`:(s.others.get(t.owner)||{}).name||(s.loaded?'不明':'');
-  $('owner').textContent=o?'管理者：'+o:'';
-  $('leaveBtn').hidden=!t||mine;$('ownBox').hidden=!mine;
+  $('owner').textContent=o?'班長：'+o:'';
+  $('leaveBtn').hidden=!t||mine;$('grpRow').hidden=!!s&&s.guest;$('ownBox').hidden=!mine;
   const opts=mine?[...s.others.values()].map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(''):'';
   if(ownerUI.opts!==opts){ownerUI.opts=opts;const v=$('hoSel').value;$('hoSel').innerHTML=opts;if(v&&s&&s.others.has(v))$('hoSel').value=v}
   $('hoRow').hidden=!opts;
-  roster();
+  const on=!!t&&t.paused!==true;
+  $('act').hidden=!t;$('act').className='act'+(on?'':' off');$('act').textContent=on?'活動中':'休止中';
+  if($('pauseBtn').dataset.on!==String(on)){$('pauseBtn').dataset.on=String(on);$('pauseBtn').textContent=on?'班を休止中にする':'班の活動を再開する'}
+  const gs=s?groupIds(s).map(g=>`<option value="${esc(g)}">${esc(s.groups[g])}${off(s,g)?'（休止中）':''}</option>`).join('')+(s.guest&&s.gid?`<option value="${esc(s.gid)}">${esc(t?t.name:'班')}（管理者として表示中）</option>`:''):'';
+  if(ownerUI.gs!==gs){ownerUI.gs=gs;$('gsel').innerHTML=gs}
+  if(s&&s.gid&&$('gsel').value!==s.gid)$('gsel').value=s.gid;
+  meetList();roster();adminUI();
 }
 // 1年以上使われていない班の片づけ（この端末では週1回まで）
 async function sweep(){
@@ -707,7 +853,7 @@ function showCode(){
   const t=SH&&SH.team;
   if(t)$('codeOut').textContent=`班の名前：${t.name}　コード：${t.code}`;else toast('読み込み中です。少し待ってください');
 }
-function endShared(){if(unsub)unsub();unsub=null;SH=null;hist=[];pick=null;cell=null;clearTimeout(saveTm);dirty=false;$('codeOut').textContent=''}
+function endShared(){if(unsub)unsub();unsub=null;if(unsubAdm)unsubAdm();unsubAdm=null;SH=null;hist=[];pick=null;cell=null;clearTimeout(saveTm);dirty=false;$('codeOut').textContent=''}
 async function logout(){
   clearTimeout(saveTm);
   if(dirty||saving){stat('保存中…');for(let i=0;i<50&&(dirty||saving);i++){flush();await new Promise(r=>setTimeout(r,100))}}
@@ -717,7 +863,7 @@ async function logout(){
 async function deleteMe(b){
   const s=SH;if(!s||gateBusy)return;
   const mineG=Object.values(s.owns);
-  if(mineG.length){toast(`先に、あなたが管理者の「${mineG.map(g=>s.groups[g]||'班').join('」「')}」を引き継ぐか削除してください`);return}
+  if(mineG.length){toast(`先に、あなたが班長の「${mineG.map(g=>s.groups[g]||'班').join('」「')}」を引き継ぐか削除してください`);return}
   if(!sure(b,'もう一度押すと削除（元に戻せません）'))return;
   gateBusy=true;b.disabled=true;
   let checked=false;
@@ -793,6 +939,10 @@ document.addEventListener('click',e=>{
   else if(a==='role')setRole(b);
   else if(a==='kick')kick(b);
   else if(a==='setcode')changeCode(b);
+  else if(a==='setmt')setMeet(b);
+  else if(a==='delmt')delMeet(b);
+  else if(a==='pause')setPause(b);
+  else if(a==='opengrp'&&SH&&SH.admin&&!gateBusy){openGroup(b.dataset.g);document.querySelector('#adm details').open=false;scrollTo(0,0)}
   else if(a==='handover')handover(b);
   else if(a==='code')showCode();
   else if(a==='delme')deleteMe(b);
@@ -812,6 +962,7 @@ document.addEventListener('change',e=>{
   if(t.id==='lnm'){const v=t.value.trim();if(v)commit(()=>{cur().name=v.slice(0,20)});else render()}
   else if(t.id==='nm'&&SH){const v=t.value.trim();if(v&&!SH.ro){SH.me.name=v.slice(0,20);save();S.saveProfile(SH.id,{name:SH.me.name}).then(()=>toast('表示名を変更しました'),()=>toast('表示名を保存できませんでした'))}t.value=SH.me.name}
   else if(t.id==='gsel'&&SH&&SH.groups[t.value])openGroup(t.value);
+  else if(t.id==='mtLen'){mtLen=+t.value;render()}
   else if(t.id==='thr'){st.thr=+t.value;pick=null;save();render()}
   else if(t.id==='min'){st.min=+t.value;pick=null;save();render()}
   else if(t.id==='zk'){st.zk=t.value;pick=null;save();render()}

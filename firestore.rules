@@ -15,16 +15,27 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(database)/documents/teams/$(gid)/joins/$(request.auth.uid));
     }
-    // その班の管理者
+    // 全体の管理者。admins に uid がある人（Firebase の画面からだけ登録できる）
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    // 休止中・ミーティングの形式
+    function teamStateOk(t) {
+      return t.get('paused', false) is bool
+        && t.get('meetings', []) is list
+        && t.get('meetings', []).size() <= 30;
+    }
+    // その班の班長
     function isManager(gid) {
       return request.auth != null
         && get(/databases/$(database)/documents/teams/$(gid)).data.owner == request.auth.uid;
     }
-    // 1人が管理者になれる班の枠（3つ）
+    // 1人が班長になれる班の枠（3つ）
     function slotOf(uid, slot) {
       return slot == uid || slot == uid + '_1' || slot == uid + '_2';
     }
-    // 班が使っている枠（枠ができる前に作られた班は、管理者の uid）
+    // 班が使っている枠（枠ができる前に作られた班は、班長の uid）
     function teamSlot(t) {
       return t.get('slot', t.owner);
     }
@@ -36,10 +47,13 @@ service cloud.firestore {
       return !existsAfter(/databases/$(database)/documents/teams/$(gid));
     }
 
-    // 班の名前・コード・管理者
+    // 班の名前・コード・班長
     match /teams/{gid} {
       allow get: if signedIn()
         && (joined(gid) || (resource != null && (resource.data.owner == request.auth.uid || expired(gid))));
+
+      // 全体の管理者は、すべての班を見られる
+      allow read: if isAdmin();
 
       // 作成：1人3つまで、同じ名前は不可（owners と names を同時に作れたときだけ成功する）
       allow create: if signedIn()
@@ -53,13 +67,19 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/names/$(request.resource.data.nid)).data.gid == gid
         && existsAfter(/databases/$(database)/documents/activity/$(gid));
 
-      // コードの変更：管理者だけ
+      // コード・休止中・ミーティングの変更：班長だけ
       allow update: if signedIn()
         && resource.data.owner == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
-        && textSize(request.resource.data.code, 6, 50);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code', 'paused', 'meetings'])
+        && textSize(request.resource.data.code, 6, 50)
+        && teamStateOk(request.resource.data);
 
-      // 引き継ぎ：管理者が、枠の空いているメンバーに渡す
+      // 休止中・ミーティングの変更：全体の管理者（コードや班長は変えられない）
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paused', 'meetings'])
+        && teamStateOk(request.resource.data);
+
+      // 引き継ぎ：班長が、枠の空いているメンバーに渡す
       allow update: if signedIn()
         && resource.data.owner == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner', 'slot'])
@@ -70,7 +90,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/owners/$(request.resource.data.slot)).data.gid == gid
         && !existsAfter(/databases/$(database)/documents/owners/$(teamSlot(resource.data)));
 
-      // 削除：管理者本人か、1年以上使われていないとき
+      // 削除：班長本人か、1年以上使われていないとき
       allow delete: if signedIn()
         && (resource.data.owner == request.auth.uid || expired(gid))
         && !existsAfter(/databases/$(database)/documents/owners/$(teamSlot(resource.data)))
@@ -80,7 +100,7 @@ service cloud.firestore {
       // 参加の記録。コードが一致したときだけ、本人が作れる
       match /joins/{uid} {
         allow get: if own(uid);
-        // 本人が抜けるとき、または管理者が外すとき
+        // 本人が抜けるとき、または班長が外すとき
         allow delete: if own(uid) || isManager(gid);
         allow create: if own(uid)
           && request.resource.data.keys().hasOnly(['code'])
@@ -89,7 +109,7 @@ service cloud.firestore {
 
       // 表示名と「空き／埋まり／希望しない」。班のメンバー全員が読め、書けるのは本人だけ
       match /members/{uid} {
-        allow read: if joined(gid);
+        allow read: if joined(gid) || isAdmin();
         allow create, update: if own(uid) && joined(gid)
           && exists(/databases/$(database)/documents/teams/$(gid))
           && request.resource.data.keys().hasOnly(['name', 'b', 'w'])
@@ -98,19 +118,24 @@ service cloud.firestore {
           && request.resource.data.b.matches('^[0-2]{49}$')
           && request.resource.data.w is map
           && request.resource.data.w.size() <= 4;
-        // 本人が抜けるとき、または管理者が外すとき
+        // 本人が抜けるとき、または班長が外すとき
         allow delete: if own(uid) || isManager(gid);
       }
 
-      // 観測者（集計に数えない人）。切り替えられるのは、本人と管理者
+      // 観測者（集計に数えない人）。切り替えられるのは、本人と班長
       match /observers/{uid} {
-        allow read: if joined(gid);
+        allow read: if joined(gid) || isAdmin();
         allow create, update: if request.resource.data.keys().hasOnly(['on'])
           && request.resource.data.on == true
           && exists(/databases/$(database)/documents/teams/$(gid)/joins/$(uid))
           && (own(uid) || isManager(gid));
         allow delete: if own(uid) || isManager(gid);
       }
+    }
+
+    // 全体の管理者の名簿。本人が「自分が管理者か」を確かめられるだけで、アプリからは誰も書けない
+    match /admins/{uid} {
+      allow get: if own(uid);
     }
 
     // 班の名前 → 班のID
@@ -123,7 +148,7 @@ service cloud.firestore {
       allow delete: if signedIn() && teamGoneAfter(resource.data.gid);
     }
 
-    // その人が管理者の班（枠ごとに1つ）。書き換えは不可なので、1人3つに限られる
+    // その人が班長の班（枠ごとに1つ）。書き換えは不可なので、1人3つに限られる
     match /owners/{slot} {
       allow get: if signedIn() && slotOf(request.auth.uid, slot);
       allow create: if signedIn()
